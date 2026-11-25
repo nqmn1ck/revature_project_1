@@ -7,7 +7,7 @@ public class MainMenu extends BaseMenu {
     public MainMenu(Scanner scanner) {
         super(scanner);
     }
-
+    
     public void run() {
         int choice;
 

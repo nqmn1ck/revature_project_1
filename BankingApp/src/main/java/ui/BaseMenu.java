@@ -1,5 +1,6 @@
 package ui;
 
+import java.util.InputMismatchException;
 import java.util.Scanner;
 
 public abstract class BaseMenu {
@@ -10,8 +11,15 @@ public abstract class BaseMenu {
     }
 
     protected int getIntInput() {
-        int input = scanner.nextInt();
-        scanner.nextLine();
+        int input = -1;
+        try {
+            input = scanner.nextInt();
+            scanner.nextLine();
+            return input;
+        } catch (InputMismatchException e) {
+            System.out.println("Invalid input. Please enter a valid integer.");
+            scanner.nextLine();
+        }
         return input;
     }
 
