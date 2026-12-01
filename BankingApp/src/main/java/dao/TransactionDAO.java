@@ -4,10 +4,10 @@ import java.util.List;
 
 public interface TransactionDAO {
     
-    public Transaction selectTransactionByTransactionId(int id);
-    public List<Transaction> selectAllTransactionsByName(String name);
-    
-    public Boolean insertIntoTransactionsByName(Transaction emp, String name);
-    public Boolean updateTransactionByTransactionId(int id, Transaction emp);
-    public Boolean deleteTransactionByTransactionId(int id);
+    public Transaction selectTransactionById(int id);
+    public List<Transaction> selectAllTransactionsByAccountId(int id);
+
+    public boolean insertIntoTransactionsByAccountId(Transaction emp, int id);
+    public boolean updateTransactionById(Transaction emp, int id);
+    public boolean deleteTransactionById(int id);
 }

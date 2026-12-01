@@ -4,10 +4,10 @@ import model.Customer;
 
 public interface CustomerDAO {
 
-    public Customer selectCustomerByName(String name);
+    public Customer selectCustomerById(int id);
     public List<Customer> selectAllCustomers();
     
-    public Boolean insertIntoCustomers(Customer cust);
-    public Boolean updateCustomerByName(String name, Customer cust);
-    public Boolean deleteCustomerByName(String name);
+    public boolean insertIntoCustomers(Customer cust);
+    public boolean updateCustomerById(Customer cust, int id);
+    public boolean deleteCustomerById(int id);
 }

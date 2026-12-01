@@ -4,10 +4,10 @@ import model.Employee;
 
 public interface EmployeeDAO {
 
-    public Employee selectEmployeeByName(String name);
+    public Employee selectEmployeeById(int id);
     public List<Employee> selectAllEmployees();
     
     public Boolean insertIntoEmployees(Employee emp);
-    public Boolean updateEmployeeByName(String name, Employee emp);
-    public Boolean deleteEmployeeByName(String name);
+    public Boolean updateEmployeeById(Employee emp, int id);
+    public Boolean deleteEmployeeById(int id);
 }
