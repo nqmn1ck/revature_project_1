@@ -8,7 +8,10 @@ import model.NoteCategory;
 
 public interface AccountNoteService {
 
-    String validateNoteText(String noteText);
+    public static final int MAX_NOTE_LENGTH = 2000;
+
+
+    
     OperationResult<AccountNote> addNote(AuthContext ctx, int accountId, NoteCategory category,
                                                 String text, Integer relatedTransactionId, List<String> tags);
     OperationResult<AccountNote> flagSuspiciousActivity(AuthContext ctx, int accountId, String text,
@@ -17,8 +20,5 @@ public interface AccountNoteService {
     List<AccountNote> searchNotes(AuthContext ctx, NoteFilter filter);
     List<Integer> getAccountsWithOpenFlags(AuthContext ctx);
     OperationResult<Void> resolveFlag(AuthContext ctx, String noteId);
-    void requireAccount(int accountId);
-    List<String> normalizeTags(List<String> tags);
-
     
 }
