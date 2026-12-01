@@ -12,6 +12,12 @@ public interface BankAccountService {
     void updateBankAccount(int accountId, BankAccount account);
     void closeBankAccount(int accountId);
     void deposit(int accountId, BigDecimal amount);
+
+    /**
+     * @throws IllegalArgumentException if the withdrawal amount is greater than the account balance
+     * @param accountId
+     * @param amount
+     */
     void withdraw(int accountId, BigDecimal amount);
     void transfer(int fromAccountId, int toAccountId, BigDecimal amount);
     List<Transaction> getTransactionHistory(int accountId);
