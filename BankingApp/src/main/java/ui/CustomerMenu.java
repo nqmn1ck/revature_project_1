@@ -33,6 +33,7 @@ public class CustomerMenu extends BaseMenu {
         System.out.println("5. Transaction history");
         System.out.println("6. Update profile");
         System.out.println("7. Open Account");
+        System.out.println("8. Close Account");
         System.out.println("0. Logout");
         System.out.print("Select an option: ");
     }
@@ -47,6 +48,7 @@ public class CustomerMenu extends BaseMenu {
             case 5 -> history();
             case 6 -> updateProfile();
             case 7 -> openAccount();
+            case 8 -> closeAccount();
             case 0 -> System.out.println("Logged out.");
             default -> System.out.println("Invalid selection.");
         }
@@ -83,6 +85,10 @@ public class CustomerMenu extends BaseMenu {
         boolean owned = accounts.stream().anyMatch(a -> a.getAccount_id() == id);
         if (!owned) {
             throw new exception.ValidationException("That is not one of your accounts.");
+        }
+        boolean active = accounts.stream().anyMatch(a -> a.getStatus().toLowerCase().equals("active"));
+        if (!active) {
+            throw new exception.InvalidStatusException("Account is not active");
         }
         return id;
     }
@@ -122,6 +128,7 @@ public class CustomerMenu extends BaseMenu {
     }
 
     private void openAccount() {
+        viewAccounts();
         int account_type_id = promptInt("Account Type [1 = Checking, 2 = Savings]");
         List<BankAccount> customerAccounts = bank.getCustomerAccountsByCustomerId(customer.getCustomer_id());
         for (BankAccount a : customerAccounts) {
@@ -136,5 +143,20 @@ public class CustomerMenu extends BaseMenu {
         );
         bank.openCustomerAccount(account);
         System.out.println("Bank account aded.");
+    }
+
+    private void closeAccount() {
+        List<BankAccount> accounts = myAccounts();
+        if (accounts.isEmpty()) {
+            throw new exception.ValidationException("You have no accounts.");
+        }
+        viewAccounts();
+        int id = promptInt(" account id");
+        boolean owned = accounts.stream().anyMatch(a -> a.getAccount_id() == id);
+        if (!owned) {
+            throw new exception.ValidationException("That is not one of your accounts.");
+        }
+        bank.changeAccountStatus(id, "closed");
+        System.out.println("Account has been closed.");
     }
 }
