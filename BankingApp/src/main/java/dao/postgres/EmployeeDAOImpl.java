@@ -9,156 +9,165 @@ import java.util.List;
 
 import dao.EmployeeDAO;
 import dao.util.ConnectionUtil;
+import exception.DataAccessException;
 import model.Employee;
 
 public class EmployeeDAOImpl implements EmployeeDAO{
     
     private static final String SELECT_EMPLOYEE_BY_ID = """
-        SELECT * FROM employees WHERE employee_id = ?;
+    SELECT e.employee_id, e.person_id, p.first_name, p.last_name,
+           p.phone, p.email, p.login, p.password
+    FROM bank.employees e JOIN bank.persons p ON p.person_id = e.person_id
+    WHERE e.employee_id = ?;
     """;
 
     private static final String SELECT_ALL_EMPLOYEES = """
-        SELECT * FROM employees;
+    SELECT e.employee_id, e.person_id, p.first_name, p.last_name,
+           p.phone, p.email, p.login, p.password
+    FROM bank.employees e JOIN bank.persons p ON p.person_id = e.person_id;
     """;
 
-    private static final String INSERT_EMPLOYEE_BY_ID = """
-        INSERT INTO employees (employee_id, person_id) VALUES (?, ?);
+    private static final String INSERT_EMPLOYEE = """
+        INSERT INTO bank.employees (person_id) VALUES (?)
+        RETURNING employee_id;
     """;
 
-    private static final String INSERT_PERSON_BY_EMPLOYEE_ID = """
-        INSERT INTO persons (person_id, first_name, last_name, phone, email, login, password) VALUES (?, ?, ?, ?, ?, ?, ?);
-    """;
-
-    private static final String UPDATE_EMPLOYEE_BY_ID = """
-        UPDATE employees SET person_id = ? WHERE employee_id = ?; 
+    private static final String INSERT_PERSON = """
+        INSERT INTO bank.persons (first_name, last_name, phone, email, login, password)
+        VALUES (?, ?, ?, ?, ?, ?)
+        RETURNING person_id;
     """;
 
     private static final String UPDATE_PERSON_BY_EMPLOYEE_ID = """
-        UPDATE persons SET first_name = ?, last_name = ?, phone = ?, email = ?, login = ?, password = ? WHERE person_id = ?;
+        UPDATE bank.persons
+        SET first_name = ?, last_name = ?, phone = ?, email = ?, login = ?, password = ?
+        WHERE person_id = (SELECT person_id FROM bank.employees WHERE employee_id = ?);
     """;
 
-    private static final String DELETE_EMPLOYEE_BY_ID = """
-        DELETE FROM employees WHERE employee_id = ?;
+    private static final String DELETE_EMPLOYEE = """
+        DELETE FROM bank.employees WHERE employee_id = ?
+        RETURNING person_id;
+    """;
+
+    private static final String DELETE_PERSON = """
+        DELETE FROM bank.persons WHERE person_id = ?;
+    """;
+
+    private static final String SELECT_EMPLOYEE_BY_LOGIN_AND_PASSWORD = """
+        SELECT e.employee_id, e.person_id, p.first_name, p.last_name,
+               p.phone, p.email, p.login, p.password
+        FROM bank.employees e JOIN bank.persons p ON p.person_id = e.person_id
+        WHERE p.login = ? AND p.password = ?;
     """;
 
     @Override
     public Employee selectEmployeeById(int id) {
-        PreparedStatement ps = null;
-        Employee employee = null;
-
-        try (Connection conn = ConnectionUtil.getConnection()) {
-            ps = SqlHelper.prepareStatement(conn, SELECT_EMPLOYEE_BY_ID, id); 
-
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                employee = createEmployeeByResultSet(rs);
-            }
+        try (Connection conn = ConnectionUtil.getConnection();
+             PreparedStatement ps = SqlHelper.prepareStatement(conn, SELECT_EMPLOYEE_BY_ID, id);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? createEmployeeByResultSet(rs) : null;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
+            throw new DataAccessException("Error selecting employee by ID", sqle);
         }
-
-        return employee;
     }
 
     @Override
     public List<Employee> selectAllEmployees() {
-        PreparedStatement ps = null;
         List<Employee> employees = new ArrayList<>();
 
-        try (Connection conn = ConnectionUtil.getConnection()) {
-            ps = SqlHelper.prepareStatement(conn, SELECT_ALL_EMPLOYEES);
-
-            ResultSet rs = ps.executeQuery();
+        try (Connection conn = ConnectionUtil.getConnection();
+             PreparedStatement ps = SqlHelper.prepareStatement(conn, SELECT_ALL_EMPLOYEES);
+             ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 employees.add(createEmployeeByResultSet(rs));
             }
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
+            throw new DataAccessException("Error selecting all employees", sqle);
         }
         return employees;
     }
     
     @Override
-    public Boolean insertIntoEmployees(Employee emp) {
-        try (Connection conn = ConnectionUtil.getConnection();
-        ) {
+    public boolean insertIntoEmployees(Employee emp) {
+        try (Connection conn = ConnectionUtil.getConnection()) {
             conn.setAutoCommit(false);
-            try (PreparedStatement ps = SqlHelper.prepareStatement(
-                conn, INSERT_EMPLOYEE_BY_ID,
-                emp.getEmployee_id(), emp.getPerson_id());
-                 PreparedStatement ps2 = SqlHelper.prepareStatement(
-                    conn, INSERT_PERSON_BY_EMPLOYEE_ID,
-                    emp.getPerson_id(), emp.getFirst_name(),
-                    emp.getLast_name(), emp.getPhone(),
-                    emp.getEmail(), emp.getLogin(),
-                    emp.getPassword())) { 
-
-                int employeeRowsAffected = ps.executeUpdate();
-                int personRowsAffected = ps2.executeUpdate();
-
-                if (personRowsAffected == 0 || employeeRowsAffected == 0) {
-                    conn.rollback();
-                    return false;
+            try {
+                int personId;
+                try (PreparedStatement ps = SqlHelper.prepareStatement(conn, INSERT_PERSON,
+                        emp.getFirst_name(), emp.getLast_name(), emp.getPhone(),
+                        emp.getEmail(), emp.getLogin(), emp.getPassword());
+                     ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) { conn.rollback(); return false; }
+                    personId = rs.getInt("person_id");
                 }
+
+                int employeeId;
+                try (PreparedStatement ps = SqlHelper.prepareStatement(conn, INSERT_EMPLOYEE, personId);
+                     ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) { conn.rollback(); return false; }
+                    employeeId = rs.getInt("employee_id");
+                }
+
                 conn.commit();
+                emp.setPerson_id(personId);
+                emp.setEmployee_id(employeeId);
                 return true;
-            } catch (SQLException sqle) {
+            } catch (SQLException | RuntimeException e) {
                 conn.rollback();
-                throw sqle;
+                throw e;
             }
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
-            return false;
+            throw new DataAccessException("Error inserting employee", sqle);
         }
     }
 
     @Override
-    public Boolean updateEmployeeById(Employee emp, int id) {
+    public boolean updateEmployeeById(Employee emp, int id) {
         try (Connection conn = ConnectionUtil.getConnection();
-        ) {  
-            conn.setAutoCommit(false);
-            try (
-                PreparedStatement ps = SqlHelper.prepareStatement(
-                    conn, UPDATE_EMPLOYEE_BY_ID,
-                    emp.getPerson_id(), id); 
-                PreparedStatement ps2 = SqlHelper.prepareStatement(
-                    conn, UPDATE_PERSON_BY_EMPLOYEE_ID, 
-                    emp.getFirst_name(), emp.getLast_name(),
-                    emp.getPhone(), emp.getEmail(),
-                    emp.getLogin(), emp.getPassword(),
-                    emp.getPerson_id())) {
-                
-                int employeeRowsAffected = ps.executeUpdate();
-                int personRowsAffected = ps2.executeUpdate();
+             PreparedStatement ps = SqlHelper.prepareStatement(conn, UPDATE_PERSON_BY_EMPLOYEE_ID,
+                     emp.getFirst_name(), emp.getLast_name(), emp.getPhone(),
+                     emp.getEmail(), emp.getLogin(), emp.getPassword(), id)) {
+            return ps.executeUpdate() > 0;
+        } catch (SQLException sqle) {
+            throw new DataAccessException("Error updating employee by ID", sqle);
+        }
+    }
 
-                if (personRowsAffected == 0 || employeeRowsAffected == 0) {
-                    return false;
+    public boolean deleteEmployeeById(int id) {
+        try (Connection conn = ConnectionUtil.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int personId;
+                try (PreparedStatement ps = SqlHelper.prepareStatement(
+                         conn, DELETE_EMPLOYEE, id);
+                     ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) { conn.rollback(); return false; }
+                    personId = rs.getInt("person_id");
+                }
+                try (PreparedStatement ps = SqlHelper.prepareStatement(conn, DELETE_PERSON, personId)) {
+                    ps.executeUpdate();
                 }
                 conn.commit();
                 return true;
-            } catch (SQLException sqle) {
+            } catch (SQLException | RuntimeException e) {
                 conn.rollback();
-                throw sqle;
+                throw e;
             }
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
-            return false;
+            throw new DataAccessException("Error deleting employee by ID", sqle);
         }
     }
 
     @Override
-    public Boolean deleteEmployeeById(int id) {
+    public Employee selectEmployeeByLoginAndPassword(String login, String password) {
         try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = SqlHelper.prepareStatement(conn, DELETE_EMPLOYEE_BY_ID, id)
-        ) {
-
-            int rowsAffected = ps.executeUpdate();
-            return rowsAffected > 0;
+             PreparedStatement ps = SqlHelper.prepareStatement(
+                conn, SELECT_EMPLOYEE_BY_LOGIN_AND_PASSWORD, login, password);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? createEmployeeByResultSet(rs) : null;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
+            throw new DataAccessException("Error selecting employee by login and password", sqle);
         }
-
-        return true;
     }
 
     private Employee createEmployeeByResultSet(ResultSet rs) throws SQLException {

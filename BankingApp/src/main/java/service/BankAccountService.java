@@ -7,12 +7,13 @@ import model.BankAccount;
 import model.Transaction;
 
 public interface BankAccountService {
-    BankAccount openAccount(BankAccount account, int customerId);
-    List<BankAccount> getCustomerAccounts(int customerId);
-    BankAccount getAccount(int accountId);
-    void closeAccount(int accountId);
+    boolean openCustomerAccount(BankAccount account);
+    List<BankAccount> getCustomerAccountsByCustomerId(int customerId);
+    BankAccount getAccountByAccountId(int accountId);
+    void changeAccountStatus(int accountId, String status);
     void deposit(int accountId, BigDecimal amount);
     void withdraw(int accountId, BigDecimal amount);
-    Transaction transfer(int fromAccountId, int toAccountId, BigDecimal amount);
+    boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount);
+    boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount, int employeeId);
     List<Transaction> getAccountTransactions(int accountId);
 }
