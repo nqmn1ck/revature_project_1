@@ -9,6 +9,7 @@ import java.util.List;
 
 import dao.EmployeeDAO;
 import dao.util.ConnectionUtil;
+import dao.util.PasswordUtil;
 import exception.DataAccessException;
 import model.Employee;
 
@@ -16,14 +17,14 @@ public class EmployeeDAOImpl implements EmployeeDAO{
     
     private static final String SELECT_EMPLOYEE_BY_ID = """
     SELECT e.employee_id, e.person_id, p.first_name, p.last_name,
-           p.phone, p.email, p.login, p.password
+           p.phone, p.email, p.login
     FROM bank.employees e JOIN bank.persons p ON p.person_id = e.person_id
     WHERE e.employee_id = ?;
     """;
 
     private static final String SELECT_ALL_EMPLOYEES = """
     SELECT e.employee_id, e.person_id, p.first_name, p.last_name,
-           p.phone, p.email, p.login, p.password
+           p.phone, p.email, p.login
     FROM bank.employees e JOIN bank.persons p ON p.person_id = e.person_id;
     """;
 
@@ -40,7 +41,7 @@ public class EmployeeDAOImpl implements EmployeeDAO{
 
     private static final String UPDATE_PERSON_BY_EMPLOYEE_ID = """
         UPDATE bank.persons
-        SET first_name = ?, last_name = ?, phone = ?, email = ?, login = ?, password = ?
+        SET first_name = ?, last_name = ?, phone = ?, email = ?, login = ?, password = COALESCE(?, password)
         WHERE person_id = (SELECT person_id FROM bank.employees WHERE employee_id = ?);
     """;
 
@@ -53,11 +54,11 @@ public class EmployeeDAOImpl implements EmployeeDAO{
         DELETE FROM bank.persons WHERE person_id = ?;
     """;
 
-    private static final String SELECT_EMPLOYEE_BY_LOGIN_AND_PASSWORD = """
+    private static final String SELECT_EMPLOYEE_BY_LOGIN = """
         SELECT e.employee_id, e.person_id, p.first_name, p.last_name,
                p.phone, p.email, p.login, p.password
         FROM bank.employees e JOIN bank.persons p ON p.person_id = e.person_id
-        WHERE p.login = ? AND p.password = ?;
+        WHERE p.login = ?;
     """;
 
     @Override
@@ -95,7 +96,8 @@ public class EmployeeDAOImpl implements EmployeeDAO{
                 int personId;
                 try (PreparedStatement ps = SqlHelper.prepareStatement(conn, INSERT_PERSON,
                         emp.getFirst_name(), emp.getLast_name(), emp.getPhone(),
-                        emp.getEmail(), emp.getLogin(), emp.getPassword());
+                        emp.getEmail(), emp.getLogin(),
+                        PasswordUtil.hashPassword(emp.getPassword()));
                      ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) { conn.rollback(); return false; }
                     personId = rs.getInt("person_id");
@@ -123,10 +125,11 @@ public class EmployeeDAOImpl implements EmployeeDAO{
 
     @Override
     public boolean updateEmployeeById(Employee emp, int id) {
+        String hashedPassword = emp.getPassword() == null || emp.getPassword().isBlank() ? null : PasswordUtil.hashPassword(emp.getPassword());
         try (Connection conn = ConnectionUtil.getConnection();
              PreparedStatement ps = SqlHelper.prepareStatement(conn, UPDATE_PERSON_BY_EMPLOYEE_ID,
                      emp.getFirst_name(), emp.getLast_name(), emp.getPhone(),
-                     emp.getEmail(), emp.getLogin(), emp.getPassword(), id)) {
+                     emp.getEmail(), emp.getLogin(), hashedPassword, id)) {
             return ps.executeUpdate() > 0;
         } catch (SQLException sqle) {
             throw new DataAccessException("Error updating employee by ID", sqle);
@@ -162,9 +165,18 @@ public class EmployeeDAOImpl implements EmployeeDAO{
     public Employee selectEmployeeByLoginAndPassword(String login, String password) {
         try (Connection conn = ConnectionUtil.getConnection();
              PreparedStatement ps = SqlHelper.prepareStatement(
-                conn, SELECT_EMPLOYEE_BY_LOGIN_AND_PASSWORD, login, password);
+                conn, SELECT_EMPLOYEE_BY_LOGIN, login);
              ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? createEmployeeByResultSet(rs) : null;
+
+            if (!rs.next()) {
+                return null;
+            }
+            
+            String hashedPassword = rs.getString("password");
+            if (!PasswordUtil.verifyPassword(password, hashedPassword)) {
+                return null;
+            }
+            return createEmployeeByResultSet(rs);
         } catch (SQLException sqle) {
             throw new DataAccessException("Error selecting employee by login and password", sqle);
         }
@@ -179,7 +191,7 @@ public class EmployeeDAOImpl implements EmployeeDAO{
             rs.getString("phone"),
             rs.getString("email"),
             rs.getString("login"),
-            rs.getString("password")
+            null
         );
     }
 

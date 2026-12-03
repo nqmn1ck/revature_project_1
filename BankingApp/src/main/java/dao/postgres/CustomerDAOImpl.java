@@ -9,6 +9,7 @@ import java.util.List;
 
 import dao.CustomerDAO;
 import dao.util.ConnectionUtil;
+import dao.util.PasswordUtil;
 import exception.DataAccessException;
 import model.Customer;
 
@@ -16,22 +17,23 @@ public class CustomerDAOImpl implements CustomerDAO {
 
     private static final String SELECT_CUSTOMER_BY_ID = """
         SELECT c.customer_id, c.person_id, p.first_name, p.last_name,
-               p.phone, p.email, p.login, p.password
+               p.phone, p.email, p.login
         FROM bank.customers c JOIN bank.persons p ON p.person_id = c.person_id
         WHERE c.customer_id = ?;
     """;
 
     private static final String SELECT_ALL_CUSTOMERS = """
         SELECT c.customer_id, c.person_id, p.first_name, p.last_name,
-               p.phone, p.email, p.login, p.password
+               p.phone, p.email, p.login
         FROM bank.customers c JOIN bank.persons p ON p.person_id = c.person_id;
     """;
 
-    private static final String SELECT_CUSTOMER_BY_LOGIN_AND_PASSWORD = """
+    private static final String SELECT_CUSTOMER_BY_LOGIN = """
         SELECT c.customer_id, c.person_id, p.first_name, p.last_name,
                p.phone, p.email, p.login, p.password
-        FROM bank.customers c JOIN bank.persons p ON p.person_id = c.person_id
-        WHERE p.login = ? AND p.password = ?;
+        FROM bank.customers c 
+        JOIN bank.persons p ON p.person_id = c.person_id
+        WHERE p.login = ?;
     """;
 
     private static final String INSERT_PERSON = """
@@ -48,7 +50,7 @@ public class CustomerDAOImpl implements CustomerDAO {
     // Resolves the person through the customer id, so it never trusts person_id on the object.
     private static final String UPDATE_PERSON_BY_CUSTOMER_ID = """
         UPDATE bank.persons
-        SET first_name = ?, last_name = ?, phone = ?, email = ?, login = ?, password = ?
+        SET first_name = ?, last_name = ?, phone = ?, email = ?, login = ?, password = COALESCE(?, password)
         WHERE person_id = (SELECT person_id FROM bank.customers WHERE customer_id = ?);
     """;
 
@@ -91,11 +93,19 @@ public class CustomerDAOImpl implements CustomerDAO {
     public Customer selectCustomerByLoginAndPassword(String login, String password) {
         try (Connection conn = ConnectionUtil.getConnection();
              PreparedStatement ps = SqlHelper.prepareStatement(
-                     conn, SELECT_CUSTOMER_BY_LOGIN_AND_PASSWORD, login, password);
+                     conn, SELECT_CUSTOMER_BY_LOGIN, login);
              ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? createCustomerByResultSet(rs) : null;
+            if (!rs.next()) {
+                return null;
+            }
+            
+            String hashedPassword = rs.getString("password");
+            if (!PasswordUtil.verifyPassword(password, hashedPassword)) {
+                return null;
+            }
+            return createCustomerByResultSet(rs);
         } catch (SQLException sqle) {
-            throw new DataAccessException("Error selecting customer by login and password", sqle);
+            throw new DataAccessException("Error selecting customer by login", sqle);
         }
     }
 
@@ -107,7 +117,8 @@ public class CustomerDAOImpl implements CustomerDAO {
                 int personId;
                 try (PreparedStatement ps = SqlHelper.prepareStatement(conn, INSERT_PERSON,
                         cust.getFirst_name(), cust.getLast_name(), cust.getPhone(),
-                        cust.getEmail(), cust.getLogin(), cust.getPassword());
+                        cust.getEmail(), cust.getLogin(),
+                        PasswordUtil.hashPassword(cust.getPassword()));
                      ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) {
                         conn.rollback();
@@ -141,10 +152,11 @@ public class CustomerDAOImpl implements CustomerDAO {
 
     @Override
     public boolean updateCustomerById(Customer cust, int id) {
+        String hashedPassword = cust.getPassword() == null || cust.getPassword().isBlank() ? null : PasswordUtil.hashPassword(cust.getPassword());
         try (Connection conn = ConnectionUtil.getConnection();
              PreparedStatement ps = SqlHelper.prepareStatement(conn, UPDATE_PERSON_BY_CUSTOMER_ID,
                      cust.getFirst_name(), cust.getLast_name(), cust.getPhone(),
-                     cust.getEmail(), cust.getLogin(), cust.getPassword(), id)) {
+                     cust.getEmail(), cust.getLogin(), hashedPassword, id)) {
             return ps.executeUpdate() > 0;
         } catch (SQLException sqle) {
             throw new DataAccessException("Error updating customer", sqle);
@@ -191,7 +203,7 @@ public class CustomerDAOImpl implements CustomerDAO {
             rs.getString("phone"),
             rs.getString("email"),
             rs.getString("login"),
-            rs.getString("password")
+            null
         );
     }
 }
