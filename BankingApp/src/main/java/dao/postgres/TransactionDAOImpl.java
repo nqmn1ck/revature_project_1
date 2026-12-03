@@ -64,29 +64,24 @@ public class TransactionDAOImpl implements TransactionDAO {
     }
 
     @Override
-    public boolean insertIntoTransactionsByAccountId(Transaction emp, int id) {
-        try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = SqlHelper.prepareStatement(
-                conn, INSERT_TRANSACTION_BY_ACCOUNT_ID,
-                emp.getAccount_id(), emp.getInitiated_by_employee_id(), emp.getAmount(),
-                emp.getDate(), emp.getTransaction_type(), emp.getResulting_balance()))
-            {
-            int rowsAffected = ps.executeUpdate();
-            return rowsAffected > 0;
+    public boolean insertIntoTransactionsByAccountId(Transaction t, int id) {
+        try (Connection conn = ConnectionUtil.getConnection()) {
+            return insertIntoTransactionsByAccountId(conn, t, id);
         } catch (SQLException sqle) {
             throw new DataAccessException("Error inserting transaction by account ID", sqle);
         }
     }
 
+    
+
     @Override
-    public boolean insertIntoTransactionsByAccountId(Connection conn, Transaction emp, int id) {
+    public boolean insertIntoTransactionsByAccountId(Connection conn, Transaction t, int id) {
+        Integer employeeId = t.getInitiated_by_employee_id() == 0 ? null : t.getInitiated_by_employee_id();
         try (PreparedStatement ps = SqlHelper.prepareStatement(
                 conn, INSERT_TRANSACTION_BY_ACCOUNT_ID,
-                emp.getAccount_id(), emp.getInitiated_by_employee_id(), emp.getAmount(),
-                emp.getDate(), emp.getTransaction_type(), emp.getResulting_balance()))
-            {
-            int rowsAffected = ps.executeUpdate();
-            return rowsAffected > 0;
+                t.getAccount_id(), employeeId, t.getAmount(),
+                t.getDate(), t.getTransaction_type(), t.getResulting_balance())) {
+            return ps.executeUpdate() > 0;
         } catch (SQLException sqle) {
             throw new DataAccessException("Error inserting transaction by account ID", sqle);
         }

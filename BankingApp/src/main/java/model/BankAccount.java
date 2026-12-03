@@ -19,6 +19,7 @@ public class BankAccount {
         this.customer_id = customer_id;
         this.balance = balance;
         this.account_type_id = account_type_id;
+        this.status = status;
     }
 
     public int getAccount_id() {

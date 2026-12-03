@@ -98,7 +98,7 @@ public class AccountNoteServiceImpl implements AccountNoteService {
     }
 
     private void requireAccount(int accountId) {
-        if (accountId <= 0 || bankAccountService.getAccount(accountId) != null) {
+        if (accountId <= 0 || bankAccountService.getAccountByAccountId(accountId) != null) {
             throw new ValidationException("Account " + accountId + " does not exist.");
         }
     }

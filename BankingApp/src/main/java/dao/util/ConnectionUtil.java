@@ -13,10 +13,10 @@ public class ConnectionUtil {
     }
 
     public static void main(String[] args) {
-        try (Connection conn = getConnection()) {
-            System.out.println("Connection successful!");
-        } catch (SQLException e) {
-            System.out.println("Connection failed: " + e.getMessage());
-        }
+        //try (Connection conn = getConnection()) {
+        //    System.out.println("Connection successful!");
+        //} catch (SQLException e) {
+        //    System.out.println("Connection failed: " + e.getMessage());
+        //}
     }
 }
