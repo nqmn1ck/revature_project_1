@@ -1,5 +1,5 @@
 {
-    "java.configuration.updateBuildConfiguration": "interactive",
+    "java.configuration.updateBuildConfiguration": "automatic",
     "java.test.config": {
       "env": {
         "CONN_URL": "jdbc:postgresql://ep-flat-salad-bc621txr-pooler.c-16.us-east-1.aws.neon.tech/p1db?sslmode=require&channel_binding=require",

@@ -5,7 +5,6 @@ import java.math.BigDecimal;
 import dao.EmployeeDAO;
 import dao.postgres.EmployeeDAOImpl;
 import exception.ValidationException;
-import model.BankAccount;
 import model.Employee;
 
 public class EmployeeServiceImpl implements EmployeeService {
@@ -41,23 +40,6 @@ public class EmployeeServiceImpl implements EmployeeService {
             throw new ValidationException("Emplyee not found");
         }
         return bankAccountService.transfer(fromAccountId, toAccountId, amount, employeeId);
-    }
-
-    @Override
-    public void freezeCustomerAccount(int customerId) {
-        for (BankAccount a : bankAccountService.getCustomerAccountsByCustomerId(customerId)) {
-            bankAccountService.changeAccountStatus(customerId, "frozen");
-        }
-    }
-
-    @Override
-    public void activateCustomerAccount(int customerId) {
-        bankAccountService.changeAccountStatus(customerId, "active");
-    }
-
-    @Override
-    public void closeCustomerAccount(int customerId) {
-        bankAccountService.changeAccountStatus(customerId, "closed");
     }
 
     private void validate(Employee employee) {

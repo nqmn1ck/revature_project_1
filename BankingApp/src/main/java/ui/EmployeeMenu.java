@@ -46,9 +46,9 @@ public class EmployeeMenu extends BaseMenu {
                 employees.transferFunds(employee.getEmployee_id(), from, to, promptAmount("Amount"));
                 System.out.println("Transfer complete.");
             }
-            case 4 -> { employees.freezeCustomerAccount(promptInt("Account id")); System.out.println("Frozen."); }
-            case 5 -> { employees.activateCustomerAccount(promptInt("Account id")); System.out.println("Unfrozen."); }
-            case 6 -> { employees.closeCustomerAccount(promptInt("Account id")); System.out.println("Closed."); }
+            case 4 -> { bank.changeAccountStatus(promptInt("Account id"), "frozen"); System.out.println("Frozen."); }
+            case 5 -> { bank.changeAccountStatus(promptInt("Account id"), "active"); System.out.println("Unfrozen."); }
+            case 6 -> { bank.changeAccountStatus(promptInt("Account_id"), "closed"); System.out.println("Closed."); }
             case 0 -> System.out.println("Logged out.");
             default -> System.out.println("Invalid selection.");
         }

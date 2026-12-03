@@ -48,6 +48,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     public boolean updateCustomer(int customerId,Customer customer) {
         validate(customer);
+        getCustomer(customerId);
         boolean ok = customerDAO.updateCustomerById(customer, customerId);
         if (!ok) {
             throw new CustomerNotFoundException("Customer not found");
