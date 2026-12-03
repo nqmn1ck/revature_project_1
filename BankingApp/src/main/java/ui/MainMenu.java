@@ -4,6 +4,8 @@ import java.util.Scanner;
 
 import model.Customer;
 import model.Employee;
+import service.AccountNoteService;
+import service.ActivityLogService;
 import service.BankAccountService;
 import service.CustomerService;
 import service.EmployeeService;
@@ -12,13 +14,17 @@ public class MainMenu extends BaseMenu {
     private final CustomerService customers;
     private final EmployeeService employees;
     private final BankAccountService bank;
+    private final AccountNoteService notes;
+    private final ActivityLogService logs;
 
-    public MainMenu(Scanner scanner, CustomerService customers,
-                    EmployeeService employees, BankAccountService bank) {
+    public MainMenu(Scanner scanner, CustomerService customers, EmployeeService employees,
+                    BankAccountService bank, AccountNoteService notes, ActivityLogService logs) {
         super(scanner);
         this.customers = customers;
         this.employees = employees;
         this.bank = bank;
+        this.notes = notes;
+        this.logs = logs;
     }
 
     @Override
@@ -74,6 +80,6 @@ public class MainMenu extends BaseMenu {
             return;
         }
         System.out.println("Welcome, " + e.getFirst_name() + "!");
-        new EmployeeMenu(scanner, e, employees, bank).run();
+        new EmployeeMenu(scanner, e, employees, bank, notes, logs).run();
     }
 }
