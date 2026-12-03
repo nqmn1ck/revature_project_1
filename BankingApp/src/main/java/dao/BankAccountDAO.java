@@ -2,13 +2,21 @@ package dao;
 import model.BankAccount;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.util.List;
 
 public interface BankAccountDAO {
-    public BankAccount selectBankAccountById(int id);
+    public List<BankAccount> selectBankAccountsByCustomerId(int id);
+
+    public BankAccount selectBankAccountByAccountId(int id);
+    public BankAccount selectBankAccountByAccountId(Connection conn,int id);
+
     public List<BankAccount> selectAllBankAccounts();
-    public Boolean insertIntoBankAccounts(BankAccount bankAccount);
-    public Boolean updateBankAccountBalance(BankAccount bankAccount, BigDecimal newBalance);
-    public Boolean updateBankAccountStatus(BankAccount bankAccount, String status);
-    public Boolean deleteBankAccountByAccountId(int id);
+    public boolean insertIntoBankAccounts(BankAccount bankAccount);
+
+    public boolean adjustBankAccountBalance(BankAccount bankAccount, BigDecimal delta);
+    public boolean adjustBankAccountBalance(Connection conn, BankAccount bankAccount, BigDecimal delta);
+
+    public boolean updateBankAccountStatus(BankAccount bankAccount, String status);
+    public boolean deleteBankAccountByAccountId(int id);
 }

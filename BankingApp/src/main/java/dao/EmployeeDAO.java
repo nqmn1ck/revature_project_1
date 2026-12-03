@@ -7,7 +7,8 @@ public interface EmployeeDAO {
     public Employee selectEmployeeById(int id);
     public List<Employee> selectAllEmployees();
     
-    public Boolean insertIntoEmployees(Employee emp);
-    public Boolean updateEmployeeById(Employee emp, int id);
-    public Boolean deleteEmployeeById(int id);
+    public boolean insertIntoEmployees(Employee emp);
+    public boolean updateEmployeeById(Employee emp, int id);
+    public boolean deleteEmployeeById(int id);
+    public Employee selectEmployeeByLoginAndPassword(String login, String password);
 }

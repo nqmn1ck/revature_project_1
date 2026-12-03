@@ -8,12 +8,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dao.util.ConnectionUtil;
+import exception.DataAccessException;
 import model.BankAccount;
 
 public class BankAccountDAOImpl implements BankAccountDAO {
 
+    private static final String SELECT_ACCOUNTS_BY_CUSTOMER_ID = """
+        SELECT * FROM bank.bank_accounts WHERE customer_id=?
+    """;
+
     private static final String SELECT_ACCOUNT_BY_ID = """
-        SELECT * FROM bank.bank_accounts WHERE account_id = ?
+        SELECT * FROM bank.bank_accounts WHERE account_id=?
     """;
 
     private static final String SELECT_ALL_ACCOUNTS = """
@@ -21,7 +26,8 @@ public class BankAccountDAOImpl implements BankAccountDAO {
     """;
     
     private static final String INSERT_ACCOUNT_BY_ID = """
-        INSERT INTO bank.bank_accounts VALUES(NULL,?,?,?,?)
+        INSERT INTO bank.bank_accounts (customer_id, balance, account_type_id, status)
+        VALUES(?,?,?,?)
     """;
     
     private static final String UPDATE_ACCOUNT_STATUS= """
@@ -29,7 +35,8 @@ public class BankAccountDAOImpl implements BankAccountDAO {
     """;
 
     private static final String UPDATE_ACCOUNT_BALANCE = """
-    UPDATE bank.bank_accounts SET balance=? WHERE account_id=?
+    UPDATE bank.bank_accounts SET balance = balance + ?
+    WHERE account_id = ? AND balance + ? >= 0
     """;
 
     private static final String DELETE_ACCOUNT_BY_ID = """
@@ -37,23 +44,43 @@ public class BankAccountDAOImpl implements BankAccountDAO {
     """;
 
     @Override    
-    public BankAccount selectBankAccountById(int id) {
-        BankAccount account = null;
+    public List<BankAccount> selectBankAccountsByCustomerId(int id) {
+        List<BankAccount> bankAccounts = new ArrayList<>();
 
         try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = conn.prepareStatement(SELECT_ACCOUNT_BY_ID);
+            PreparedStatement ps = SqlHelper.prepareStatement(conn, SELECT_ACCOUNTS_BY_CUSTOMER_ID, id);
+            ResultSet rs = ps.executeQuery()
         ) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    account = createBankAccountByResultSet(rs);
-                }
+            while (rs.next()) {
+                bankAccounts.add(createBankAccountByResultSet(rs));
             }
+            return bankAccounts;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
+            throw new DataAccessException("Error selecting bank account by ID", sqle);
         }
+    }
 
-        return account;
+    @Override
+    public BankAccount selectBankAccountByAccountId(int id) {
+        try (Connection conn = ConnectionUtil.getConnection();
+            PreparedStatement ps = SqlHelper.prepareStatement(conn, SELECT_ACCOUNT_BY_ID, id);
+            ResultSet rs = ps.executeQuery()
+        ) {
+            return rs.next() ? createBankAccountByResultSet(rs) : null;
+        } catch (SQLException sqle) {
+            throw new DataAccessException("Error selecting bank account by ID", sqle);
+        }
+    }
+
+    @Override
+    public BankAccount selectBankAccountByAccountId(Connection conn, int id) {
+        try (PreparedStatement ps = SqlHelper.prepareStatement(conn, SELECT_ACCOUNT_BY_ID, id);
+            ResultSet rs = ps.executeQuery()
+        ) {
+            return rs.next() ? createBankAccountByResultSet(rs) : null;
+        } catch (SQLException sqle) {
+            throw new DataAccessException("Error selecting bank account by ID", sqle);
+        }
     }
 
     @Override
@@ -70,83 +97,69 @@ public class BankAccountDAOImpl implements BankAccountDAO {
                     );
                 }
             }
+            return bankAccounts;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
+            throw new DataAccessException("Error selecting all bank accounts", sqle);
         }
-
-        return bankAccounts;
     }
 
     @Override    
-    public Boolean insertIntoBankAccounts(BankAccount bankAccount) {
-
+    public boolean insertIntoBankAccounts(BankAccount bankAccount) {
         try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = conn.prepareStatement(INSERT_ACCOUNT_BY_ID)
+            PreparedStatement ps = SqlHelper.prepareStatement(
+                conn, INSERT_ACCOUNT_BY_ID, bankAccount.getCustomer_id(),
+                bankAccount.getBalance(), bankAccount.getAccount_type_id(), bankAccount.getStatus())
         ) {
-            ps.setInt(1, bankAccount.getCustomer_id());
-            ps.setBigDecimal(2, bankAccount.getBalance());
-            ps.setInt(3, bankAccount.getAccount_type_id());
-            ps.setString(4, bankAccount.getStatus());
-            ps.setInt(5, bankAccount.getCustomer_id());
-
-            ps.executeUpdate();
+            return ps.executeUpdate() > 0;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
-            return false;
+            throw new DataAccessException("Error inserting into bank accounts", sqle);
         }
-
-        return true;
     }
 
     @Override
-    public Boolean updateBankAccountBalance(BankAccount bankAccount, BigDecimal newBalance) {
-
+    public boolean adjustBankAccountBalance(BankAccount bankAccount, BigDecimal delta) {
         try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = conn.prepareStatement(UPDATE_ACCOUNT_BALANCE)
+            PreparedStatement ps = SqlHelper.prepareStatement(
+                conn, UPDATE_ACCOUNT_BALANCE, delta, bankAccount.getAccount_id(), delta)
         ) {
-            ps.setBigDecimal(1, newBalance);
-            ps.setInt(2, bankAccount.getAccount_id());
-
-            ps.executeUpdate();
+            return ps.executeUpdate() > 0;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
-            return false;
+            throw new DataAccessException("Error updating bank account balance", sqle);
         }
-
-        return true;
     }
 
     @Override
-    public Boolean updateBankAccountStatus(BankAccount bankAccount, String status) {
-
-        try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = conn.prepareStatement(UPDATE_ACCOUNT_STATUS)
+    public boolean adjustBankAccountBalance(Connection conn, BankAccount bankAccount, BigDecimal delta) {
+        try (PreparedStatement ps = SqlHelper.prepareStatement(
+                conn, UPDATE_ACCOUNT_BALANCE, delta, bankAccount.getAccount_id(), delta)
         ) {
-            ps.setString(1, status);
-            ps.setInt(2, bankAccount.getAccount_id());
-
-            ps.executeUpdate();
+            return ps.executeUpdate() > 0;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
-            return false;
+            throw new DataAccessException("Error updating bank account balance", sqle);
         }
-
-        return true;
     }
 
     @Override
-    public Boolean deleteBankAccountByAccountId(int id) {
+    public boolean updateBankAccountStatus(BankAccount bankAccount, String status) {
+        try (Connection conn = ConnectionUtil.getConnection();
+            PreparedStatement ps = SqlHelper.prepareStatement(conn, UPDATE_ACCOUNT_STATUS, status, bankAccount.getAccount_id())
+        ) {
+            return ps.executeUpdate() > 0;
+        } catch (SQLException sqle) {
+            throw new DataAccessException("Error updating bank account status", sqle);
+        }
+    }
+
+    @Override
+    public boolean deleteBankAccountByAccountId(int id) {
 
         try (Connection conn = ConnectionUtil.getConnection();
-            PreparedStatement ps = conn.prepareStatement(DELETE_ACCOUNT_BY_ID)
+            PreparedStatement ps = SqlHelper.prepareStatement(conn, DELETE_ACCOUNT_BY_ID, id)
         ) {
-            ps.setInt(1, id);
-
             int rowsAffected = ps.executeUpdate();
             return rowsAffected > 0;
         } catch (SQLException sqle) {
-            sqle.printStackTrace();
-            return false;
+            throw new DataAccessException("Error deleting bank account", sqle);
         }
     }
 
