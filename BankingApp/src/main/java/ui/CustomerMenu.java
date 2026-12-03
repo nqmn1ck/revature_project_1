@@ -32,6 +32,7 @@ public class CustomerMenu extends BaseMenu {
         System.out.println("4. Transfer");
         System.out.println("5. Transaction history");
         System.out.println("6. Update profile");
+        System.out.println("7. Open Account");
         System.out.println("0. Logout");
         System.out.print("Select an option: ");
     }
@@ -45,6 +46,7 @@ public class CustomerMenu extends BaseMenu {
             case 4 -> transfer();
             case 5 -> history();
             case 6 -> updateProfile();
+            case 7 -> openAccount();
             case 0 -> System.out.println("Logged out.");
             default -> System.out.println("Invalid selection.");
         }
@@ -64,8 +66,9 @@ public class CustomerMenu extends BaseMenu {
             return;
         }
         for (BankAccount a : accounts) {
-            System.out.printf("Account %d | balance %s | %s%n",
-                    a.getAccount_id(), a.getBalance(), a.getStatus());
+            String accountType = bank.getAccountTypeByTypeId(a.getAccount_type_id()) ;
+            System.out.printf("Account %d | balance %s | %s | %s%n",
+                    a.getAccount_id(), a.getBalance(), accountType, a.getStatus());
         }
     }
 
@@ -116,5 +119,22 @@ public class CustomerMenu extends BaseMenu {
         if (!email.isBlank()) edit.setEmail(email);
         customers.updateCustomer(customer.getCustomer_id(), edit);
         System.out.println("Profile updated.");
+    }
+
+    private void openAccount() {
+        int account_type_id = promptInt("Account Type [1 = Checking, 2 = Savings]");
+        List<BankAccount> customerAccounts = bank.getCustomerAccountsByCustomerId(customer.getCustomer_id());
+        for (BankAccount a : customerAccounts) {
+            if (a.getAccount_type_id() == account_type_id) {
+                System.out.println("Error: You can only have one account of each type.");
+                return;
+            }
+        }
+        BankAccount account = new BankAccount(
+            0, customer.getCustomer_id(), new BigDecimal(0.00),
+            account_type_id, "active"
+        );
+        bank.openCustomerAccount(account);
+        System.out.println("Bank account aded.");
     }
 }

@@ -17,6 +17,8 @@ public interface BankAccountDAO {
     public boolean adjustBankAccountBalance(BankAccount bankAccount, BigDecimal delta);
     public boolean adjustBankAccountBalance(Connection conn, BankAccount bankAccount, BigDecimal delta);
 
+    public String selectAccountTypeByTypeId(int account_type_id);
+
     public boolean updateBankAccountStatus(BankAccount bankAccount, String status);
     public boolean deleteBankAccountByAccountId(int id);
 }

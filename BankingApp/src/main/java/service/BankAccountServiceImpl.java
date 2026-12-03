@@ -14,6 +14,7 @@ import dao.postgres.BankAccountDAOImpl;
 import dao.postgres.TransactionDAOImpl;
 import dao.util.ConnectionUtil;
 import exception.AccountNotFoundException;
+import exception.AccountTypeNotFoundException;
 import exception.DataAccessException;
 import exception.InsufficientFundsException;
 import exception.InvalidStatusException;
@@ -26,7 +27,6 @@ public class BankAccountServiceImpl implements BankAccountService {
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    // Adjust to the status values your table actually uses.
     private static final Set<String> VALID_STATUSES = Set.of("active", "frozen", "closed");
 
     private final BankAccountDAO bankAccountDAO;
@@ -138,6 +138,13 @@ public class BankAccountServiceImpl implements BankAccountService {
     @Override
     public List<Transaction> getAccountTransactions(int accountId) {
         return transactionDAO.selectAllTransactionsByAccountId(accountId);
+    }
+
+    @Override
+    public String getAccountTypeByTypeId(int account_type_id) {
+        String accountType = bankAccountDAO.selectAccountTypeByTypeId(account_type_id);
+        if (accountType == null) { throw new AccountTypeNotFoundException(accountType); }
+        return accountType;
     }
 
     private void applyAndLog(int accountId, BigDecimal delta, String type) {

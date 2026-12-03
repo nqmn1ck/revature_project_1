@@ -10,6 +10,7 @@ public interface BankAccountService {
     boolean openCustomerAccount(BankAccount account);
     List<BankAccount> getCustomerAccountsByCustomerId(int customerId);
     BankAccount getAccountByAccountId(int accountId);
+    String getAccountTypeByTypeId(int account_type_id);
     void changeAccountStatus(int accountId, String status);
     void deposit(int accountId, BigDecimal amount);
     void withdraw(int accountId, BigDecimal amount);

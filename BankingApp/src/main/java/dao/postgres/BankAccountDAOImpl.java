@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dao.util.ConnectionUtil;
+import exception.AccountTypeNotFoundException;
 import exception.DataAccessException;
 import model.BankAccount;
 
@@ -41,6 +42,11 @@ public class BankAccountDAOImpl implements BankAccountDAO {
 
     private static final String DELETE_ACCOUNT_BY_ID = """
         DELETE FROM bank.bank_accounts WHERE account_id=?
+    """;
+
+    private static final String SELECT_ACCOUNT_TYPE_BY_ID = """
+        SELECT type_name FROM bank.account_types
+        WHERE type_id = ?;
     """;
 
     @Override    
@@ -160,6 +166,18 @@ public class BankAccountDAOImpl implements BankAccountDAO {
             return rowsAffected > 0;
         } catch (SQLException sqle) {
             throw new DataAccessException("Error deleting bank account", sqle);
+        }
+    }
+
+    @Override
+    public String selectAccountTypeByTypeId(int account_type_id) {
+        try (Connection conn = ConnectionUtil.getConnection();
+            PreparedStatement ps = SqlHelper.prepareStatement(conn, SELECT_ACCOUNT_TYPE_BY_ID, account_type_id);
+            ResultSet rs = ps.executeQuery()
+        ) {
+            return rs.next() ? rs.getString("type_name") : null;
+        } catch (SQLException e) {
+            throw new AccountTypeNotFoundException("Account type id does not match", e);
         }
     }
 
