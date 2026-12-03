@@ -3,8 +3,9 @@ package service;
 import model.Customer;
 
 public interface CustomerService {
-    Customer registerCustomer(Customer customer);
-    Customer authenticateCustomer(String login, String password);
-    Customer getCustomerProfile(int customerId);
-    void updateCustomerProfile(Customer customer);
+    boolean registerCustomer(Customer customer);
+    Customer selectCustomerByLoginAndPassword(String login, String password);
+    Customer getCustomer(int customerId);
+    boolean updateCustomer(int customerId,Customer customer);
+    boolean deleteCustomer(int customerId);
 }

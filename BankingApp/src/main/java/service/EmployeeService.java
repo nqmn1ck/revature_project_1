@@ -1,16 +1,14 @@
 package service;
 
-import java.util.List;
+import java.math.BigDecimal;
 
-import model.Customer;
 import model.Employee;
-import model.Transaction;
 
 public interface EmployeeService {
-    Employee authenticatedEmployee(String login, String password);
-    Customer findCustomerById(int customerId);
-    List<Transaction> getCustomerTransactions(int customerId);
-    Transaction transferFunds(int fromAccountId, int toAccountId, double amount);
+    boolean registerEmployee(Employee employee);
+    Employee selectEmployeeByLoginAndPassword(String login, String password);
+    boolean transferFunds(int employeeId, int fromAccountId, int toAccountId, BigDecimal amount);
     void freezeCustomerAccount(int customerId);
-    void unfreezeCustomerAccount(int customerId);
+    void activateCustomerAccount(int customerId);
+    void closeCustomerAccount(int customerId);
 }
