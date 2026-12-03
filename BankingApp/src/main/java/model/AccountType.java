@@ -28,5 +28,4 @@ public enum AccountType {
         }
         throw new IllegalArgumentException("Invalid account type ID: " + id);
     }
-
 }
