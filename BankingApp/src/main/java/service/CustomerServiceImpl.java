@@ -25,7 +25,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public boolean registerCustomer(Customer customer) {
-        validate(customer);
+        validate(customer, true);
         return customerDAO.insertIntoCustomers(customer);
     }
 
@@ -47,7 +47,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public boolean updateCustomer(int customerId,Customer customer) {
-        validate(customer);
+        validate(customer, false);
         getCustomer(customerId);
         boolean ok = customerDAO.updateCustomerById(customer, customerId);
         if (!ok) {
@@ -65,16 +65,19 @@ public class CustomerServiceImpl implements CustomerService {
         return customerDAO.deleteCustomerById(customerId);
     }
 
-    private void validate(Customer customer) {
+    private void validate(Customer customer, boolean requirePassword) {
         if (customer == null) {
             throw new ValidationException("Customer must not be null");
         }
         requireNonBlank(customer.getLogin(), "Login");
-        requireNonBlank(customer.getPassword(), "Password");
         requireNonBlank(customer.getFirst_name(), "First name");
         requireNonBlank(customer.getLast_name(), "Last name");
         requireNonBlank(customer.getPhone(), "Phone");
         requireNonBlank(customer.getEmail(), "Email");
+
+        if (requirePassword) {
+            requireNonBlank(customer.getPassword(), "Password");
+        }
 
         if (!customer.getEmail().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             throw new ValidationException("Email must be valid");
@@ -82,11 +85,14 @@ public class CustomerServiceImpl implements CustomerService {
         if (!customer.getPhone().matches("\\d{10}")) {
             throw new ValidationException("Phone number must be 10 digits");
         }
-        if (customer.getPassword().length() < 8) {
-            throw new ValidationException("Password must be at least 8 characters");
-        }
         if (customer.getLogin().length() < 5) {
             throw new ValidationException("Login must be at least 5 characters");
+        }
+        if (customer.getPassword() != null
+            && !customer.getPassword().isBlank()
+            && customer.getPassword().length() < 8) {
+        throw new ValidationException(
+                "Password must be at least 8 characters");
         }
     }
 
