@@ -1,12 +1,16 @@
 import java.util.Scanner;
 
+import service.*;
 import ui.MainMenu;
-public class Main {
 
+public class Main {
     public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
-        MainMenu menu = new MainMenu(scanner);
-        menu.run();
+        BankAccountService bank = new BankAccountServiceImpl();
+        CustomerService customers = new CustomerServiceImpl();
+        EmployeeService employees = new EmployeeServiceImpl();
+
+        try (Scanner scanner = new Scanner(System.in)) {
+            new MainMenu(scanner, customers, employees, bank).run();
+        }
     }
-    
 }

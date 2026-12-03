@@ -2,20 +2,23 @@ package ui;
 
 import java.util.Scanner;
 
+import model.Customer;
+import model.Employee;
+import service.BankAccountService;
+import service.CustomerService;
+import service.EmployeeService;
+
 public class MainMenu extends BaseMenu {
+    private final CustomerService customers;
+    private final EmployeeService employees;
+    private final BankAccountService bank;
 
-    public MainMenu(Scanner scanner) {
+    public MainMenu(Scanner scanner, CustomerService customers,
+                    EmployeeService employees, BankAccountService bank) {
         super(scanner);
-    }
-    
-    public void run() {
-        int choice;
-
-        do {
-            displayMenu();
-            choice = getIntInput();
-            handleSelection(choice);
-        } while (choice != 0);
+        this.customers = customers;
+        this.employees = employees;
+        this.bank = bank;
     }
 
     @Override
@@ -28,22 +31,49 @@ public class MainMenu extends BaseMenu {
         System.out.print("Select an option: ");
     }
 
-    public void handleSelection(int choice) {
+    @Override
+    protected void handleSelection(int choice) {
         switch (choice) {
-            case 1:
-                // TODO
-                break;
-            case 2:
-                // TODO
-                break;
-            case 3:
-                // TODO
-                break;
-            case 0:
-                System.out.println("Thank you for using our banking application!");
-                break;
-            default:
-                System.out.println("Invalid selection.");
+            case 1 -> customerLogin();
+            case 2 -> registerCustomer();
+            case 3 -> employeeLogin();
+            case 0 -> System.out.println("Thank you for using our banking application!");
+            default -> System.out.println("Invalid selection.");
         }
+    }
+
+    private void customerLogin() {
+        String login = prompt("Login");
+        String password = prompt("Password");
+        Customer c = customers.selectCustomerByLoginAndPassword(login, password);
+        if (c == null) {
+            System.out.println("Invalid login or password.");
+            return;
+        }
+        System.out.println("Welcome, " + c.getFirst_name() + "!");
+        new CustomerMenu(scanner, c, customers, bank).run();
+    }
+
+    private void registerCustomer() {
+        Customer c = new Customer(0, 0,
+                prompt("First name"), prompt("Last name"), prompt("Phone (10 digits)"),
+                prompt("Email"), prompt("Login (5+ chars)"), prompt("Password (8+ chars)"));
+        if (customers.registerCustomer(c)) {
+            System.out.println("Registered. You can now log in.");
+        } else {
+            System.out.println("Registration failed.");
+        }
+    }
+
+    private void employeeLogin() {
+        String login = prompt("Login");
+        String password = prompt("Password");
+        Employee e = employees.selectEmployeeByLoginAndPassword(login, password);
+        if (e == null) {
+            System.out.println("Invalid login or password.");
+            return;
+        }
+        System.out.println("Welcome, " + e.getFirst_name() + "!");
+        new EmployeeMenu(scanner, e, employees, bank).run();
     }
 }

@@ -1,0 +1,120 @@
+package ui;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Scanner;
+
+import model.BankAccount;
+import model.Customer;
+import model.Transaction;
+import service.BankAccountService;
+import service.CustomerService;
+
+public class CustomerMenu extends BaseMenu {
+    private final Customer customer;       // the logged-in customer, never typed by the user
+    private final CustomerService customers;
+    private final BankAccountService bank;
+
+    public CustomerMenu(Scanner scanner, Customer customer,
+                        CustomerService customers, BankAccountService bank) {
+        super(scanner);
+        this.customer = customer;
+        this.customers = customers;
+        this.bank = bank;
+    }
+
+    @Override
+    public void displayMenu() {
+        System.out.println("\n===== CUSTOMER MENU =====");
+        System.out.println("1. View accounts");
+        System.out.println("2. Deposit");
+        System.out.println("3. Withdraw");
+        System.out.println("4. Transfer");
+        System.out.println("5. Transaction history");
+        System.out.println("6. Update profile");
+        System.out.println("0. Logout");
+        System.out.print("Select an option: ");
+    }
+
+    @Override
+    protected void handleSelection(int choice) {
+        switch (choice) {
+            case 1 -> viewAccounts();
+            case 2 -> bank.deposit(pickOwnAccount("Deposit into"), promptAmount("Amount"));
+            case 3 -> bank.withdraw(pickOwnAccount("Withdraw from"), promptAmount("Amount"));
+            case 4 -> transfer();
+            case 5 -> history();
+            case 6 -> updateProfile();
+            case 0 -> System.out.println("Logged out.");
+            default -> System.out.println("Invalid selection.");
+        }
+        if (choice >= 2 && choice <= 4) {
+            System.out.println("Done.");
+        }
+    }
+
+    private List<BankAccount> myAccounts() {
+        return bank.getCustomerAccountsByCustomerId(customer.getCustomer_id());
+    }
+
+    private void viewAccounts() {
+        List<BankAccount> accounts = myAccounts();
+        if (accounts.isEmpty()) {
+            System.out.println("You have no accounts.");
+            return;
+        }
+        for (BankAccount a : accounts) {
+            System.out.printf("Account %d | balance %s | %s%n",
+                    a.getAccount_id(), a.getBalance(), a.getStatus());
+        }
+    }
+
+    // Only lets the customer choose from their own accounts.
+    private int pickOwnAccount(String label) {
+        List<BankAccount> accounts = myAccounts();
+        if (accounts.isEmpty()) {
+            throw new exception.ValidationException("You have no accounts.");
+        }
+        viewAccounts();
+        int id = promptInt(label + " (account id)");
+        boolean owned = accounts.stream().anyMatch(a -> a.getAccount_id() == id);
+        if (!owned) {
+            throw new exception.ValidationException("That is not one of your accounts.");
+        }
+        return id;
+    }
+
+    private void transfer() {
+        int from = pickOwnAccount("Transfer from");
+        int to = promptInt("Destination account id");
+        BigDecimal amount = promptAmount("Amount");
+        bank.transfer(from, to, amount);
+    }
+
+    private void history() {
+        int id = pickOwnAccount("Show history for");
+        List<Transaction> list = bank.getAccountTransactions(id);
+        if (list.isEmpty()) {
+            System.out.println("No transactions.");
+            return;
+        }
+        for (Transaction t : list) {
+            System.out.printf("%s | %-12s | %10s | balance %s%n",
+                    t.getDate(), t.getTransaction_type(), t.getAmount(), t.getResulting_balance());
+        }
+    }
+
+    private void updateProfile() {
+        Customer edit = customers.getCustomer(customer.getCustomer_id());  // start from stored values
+        String first = prompt("First name [" + edit.getFirst_name() + "]");
+        String last = prompt("Last name [" + edit.getLast_name() + "]");
+        String phone = prompt("Phone [" + edit.getPhone() + "]");
+        String email = prompt("Email [" + edit.getEmail() + "]");
+        if (!first.isBlank()) edit.setFirst_name(first);
+        if (!last.isBlank()) edit.setLast_name(last);
+        if (!phone.isBlank()) edit.setPhone(phone);
+        if (!email.isBlank()) edit.setEmail(email);
+        customers.updateCustomer(customer.getCustomer_id(), edit);
+        System.out.println("Profile updated.");
+    }
+}

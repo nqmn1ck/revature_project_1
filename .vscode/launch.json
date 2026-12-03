@@ -4,6 +4,7 @@
     // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
     "configurations": [
+        
         {
             "type": "java",
             "name": "ConnectionUtil",
@@ -17,7 +18,7 @@
             "request": "launch",
             "mainClass": "${file}",
             "env": {
-                "CONN_URL": "postgresql://p1db_owner:npg_1v3TdzuIawNs@ep-flat-salad-bc621txr-pooler.c-16.us-east-1.aws.neon.tech/p1db?sslmode=require&channel_binding=require",
+                "CONN_URL": "jdbc:postgresql://ep-flat-salad-bc621txr-pooler.c-16.us-east-1.aws.neon.tech/p1db?sslmode=require&channel_binding=require",
                 "CONN_NAME": "p1db_owner",
                 "CONN_PASS": "npg_4pMYXB2DUObH"
             }
