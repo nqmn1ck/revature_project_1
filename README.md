@@ -159,26 +159,9 @@ INSERT INTO bank.account_types (type_name) VALUES ('Checking'), ('Savings');
 
 Customers register themselves from the main menu.
 
-## Setup and run
-
-1. Install a JDK, Maven, and have a PostgreSQL database and MongoDB available.
-2. Create the `bank` schema and tables from the design above, then seed account types.
-3. **Start the databases.** Neon PostgreSQL is hosted and needs no local start. For local databases: `pg_ctl start` (or your service manager) for PostgreSQL, and `mongod` (or `docker run -d -p 27017:27017 mongo`) for MongoDB.
-4. Set the environment variables from the Configuration section.
-5. Build and run:
-   ```bash
-   mvn clean compile
-   mvn exec:java -Dexec.mainClass=Main
-   ```
-   Or run `Main` from your IDE with the environment variables set on its run configuration.
-
 ## Tests
 
 JUnit 5 with Mockito. The DAOs (and the static `ConnectionUtil`) are mocked, so the tests need no database and no environment variables, and they never touch real data.
-
-```bash
-mvn test
-```
 
 Mockito must be 5.20 or newer to work on Java 25.
 
@@ -191,23 +174,3 @@ Because the DAOs are mocked, the SQL itself is not exercised by the tests. It wa
 - Plain JDBC with `PreparedStatement`, so every value is a bound parameter.
 - Balance changes are relative updates (`balance = balance + ?`) guarded so the balance cannot go below zero, which prevents overdrafts under concurrent use.
 - Inserts read back database-generated ids, and multi-step operations run in one transaction with rollback on failure.
-
-## Known limitations
-
-- Ownership checks (a customer may only act on their own accounts) are enforced in the menu, not in the service layer.
-- There is no employee registration screen in the console UI.
-- Deleting a customer is blocked while they have accounts; closing an account only changes its status.
-- `transactions.date` is a text column, and it is set from the application's clock without a time zone.
-- A duplicate login or email is rejected by the unique constraints, but surfaces as a generic database error instead of a specific "login already taken" message.
-- No pagination: history screens load an account's full history.
-- The test suite mocks the DAOs, so SQL queries and constraints are not covered by automated tests.
-- Mongo references to PostgreSQL ids are checked by the application, not by a foreign key, so deleting an employee or account row directly in SQL would leave orphaned notes and logs.
-- The note and its activity log entry are written separately, so a failure in between can leave one without the other.
-
-## Optional enhancements completed
-
-- Unit tests with Mockito, so the suite runs without a database
-- History filtering by type and by date
-- Lock ordering to prevent transfer deadlocks
-- Employee-initiated transfers recorded on the log row
-- Interface-based DAOs with constructor injection
