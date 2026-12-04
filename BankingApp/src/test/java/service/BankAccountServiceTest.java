@@ -30,6 +30,10 @@ import model.Transaction;
 @ExtendWith(MockitoExtension.class)
 class BankAccountServiceTest {
 
+    private static final AuthContext CUSTOMER = new AuthContext(1, Role.CUSTOMER);
+    private static final AuthContext OTHER_CUSTOMER = new AuthContext(2, Role.CUSTOMER);
+    private static final AuthContext EMPLOYEE = new AuthContext(7, Role.EMPLOYEE);
+
     @Mock BankAccountDAO accountDAO;
     @Mock TransactionDAO transactionDAO;
     @Mock Connection conn;
@@ -69,7 +73,7 @@ class BankAccountServiceTest {
         stubActive(1, "100.00");
         when(accountDAO.adjustBankAccountBalance(eq(conn), any(), any())).thenReturn(true);
 
-        service.deposit(1, new BigDecimal("25.00"));
+        service.deposit(CUSTOMER, 1, new BigDecimal("25.00"));
 
         verify(conn).setAutoCommit(false);
         verify(accountDAO).adjustBankAccountBalance(eq(conn), withId(1), eq(new BigDecimal("25.00")));
@@ -83,7 +87,7 @@ class BankAccountServiceTest {
         stubActive(1, "100.00");
         when(accountDAO.adjustBankAccountBalance(eq(conn), any(), any())).thenReturn(true);
 
-        service.withdraw(1, new BigDecimal("30.00"));
+        service.withdraw(CUSTOMER, 1, new BigDecimal("30.00"));
 
         verify(accountDAO).adjustBankAccountBalance(eq(conn), withId(1), eq(new BigDecimal("-30.00")));
     }
@@ -94,7 +98,7 @@ class BankAccountServiceTest {
         when(accountDAO.adjustBankAccountBalance(eq(conn), any(), any())).thenReturn(false);
 
         assertThrows(InsufficientFundsException.class,
-                () -> service.withdraw(1, new BigDecimal("50.00")));
+                () -> service.withdraw(CUSTOMER, 1, new BigDecimal("50.00")));
 
         verify(conn).rollback();
         verify(conn, never()).commit();
@@ -103,9 +107,9 @@ class BankAccountServiceTest {
 
     @Test
     void invalidAmountNeverTouchesTheDao() {
-        assertThrows(ValidationException.class, () -> service.deposit(1, new BigDecimal("-5")));
-        assertThrows(ValidationException.class, () -> service.withdraw(1, BigDecimal.ZERO));
-        assertThrows(ValidationException.class, () -> service.deposit(1, null));
+        assertThrows(ValidationException.class, () -> service.deposit(CUSTOMER, 1, new BigDecimal("-5")));
+        assertThrows(ValidationException.class, () -> service.withdraw(CUSTOMER, 1, BigDecimal.ZERO));
+        assertThrows(ValidationException.class, () -> service.deposit(CUSTOMER, 1, null));
         verifyNoInteractions(accountDAO, transactionDAO);
     }
 
@@ -113,14 +117,14 @@ class BankAccountServiceTest {
     void frozenAccountRejectsDeposit() {
         when(accountDAO.selectBankAccountByAccountId(1)).thenReturn(account(1, "100.00", "frozen"));
 
-        assertThrows(InvalidStatusException.class, () -> service.deposit(1, BigDecimal.TEN));
+        assertThrows(InvalidStatusException.class, () -> service.deposit(CUSTOMER, 1, BigDecimal.TEN));
         verify(accountDAO, never()).adjustBankAccountBalance(any(Connection.class), any(), any());
     }
 
     @Test
     void missingAccountRejected() {
         when(accountDAO.selectBankAccountByAccountId(99)).thenReturn(null);
-        assertThrows(AccountNotFoundException.class, () -> service.deposit(99, BigDecimal.TEN));
+        assertThrows(AccountNotFoundException.class, () -> service.deposit(CUSTOMER, 99, BigDecimal.TEN));
     }
 
     @Test
@@ -129,7 +133,7 @@ class BankAccountServiceTest {
         stubActive(2, "50.00");
         when(accountDAO.adjustBankAccountBalance(eq(conn), any(), any())).thenReturn(true);
 
-        assertTrue(service.transfer(1, 2, new BigDecimal("40.00")));
+        assertTrue(service.transfer(CUSTOMER, 1, 2, new BigDecimal("40.00")));
 
         verify(accountDAO).adjustBankAccountBalance(eq(conn), withId(1), eq(new BigDecimal("-40.00")));
         verify(accountDAO).adjustBankAccountBalance(eq(conn), withId(2), eq(new BigDecimal("40.00")));
@@ -145,7 +149,7 @@ class BankAccountServiceTest {
         when(accountDAO.adjustBankAccountBalance(eq(conn), any(), any())).thenReturn(true);
 
         // from = 2, to = 1: account 1 (the credit) must be updated first.
-        service.transfer(2, 1, new BigDecimal("10.00"));
+        service.transfer(CUSTOMER, 2, 1, new BigDecimal("10.00"));
 
         InOrder order = inOrder(accountDAO);
         order.verify(accountDAO).adjustBankAccountBalance(eq(conn), withId(1), any());
@@ -160,7 +164,7 @@ class BankAccountServiceTest {
         when(accountDAO.adjustBankAccountBalance(eq(conn), withId(2), any())).thenReturn(false);
 
         assertThrows(AccountNotFoundException.class,
-                () -> service.transfer(1, 2, new BigDecimal("10.00")));
+                () -> service.transfer(CUSTOMER, 1, 2, new BigDecimal("10.00")));
 
         verify(conn).rollback();
         verify(conn, never()).commit();
@@ -173,15 +177,18 @@ class BankAccountServiceTest {
         stubActive(2, "50.00");
 
         assertThrows(InsufficientFundsException.class,
-                () -> service.transfer(1, 2, new BigDecimal("40.00")));
+                () -> service.transfer(CUSTOMER, 1, 2, new BigDecimal("40.00")));
         verify(accountDAO, never()).adjustBankAccountBalance(any(Connection.class), any(), any());
     }
 
     @Test
     void transferValidationRules() {
-        assertThrows(ValidationException.class, () -> service.transfer(1, 1, BigDecimal.TEN));
-        assertThrows(ValidationException.class, () -> service.transfer(1, 2, new BigDecimal("-1")));
-        assertThrows(ValidationException.class, () -> service.transfer(1, 2, new BigDecimal("1.23456")));
+        assertThrows(ValidationException.class,
+                () -> service.transfer(CUSTOMER, 1, 1, BigDecimal.TEN));
+        assertThrows(ValidationException.class,
+                () -> service.transfer(CUSTOMER, 1, 2, new BigDecimal("-1")));
+        assertThrows(ValidationException.class,
+                () -> service.transfer(CUSTOMER, 1, 2, new BigDecimal("1.23456")));
     }
 
     @Test
@@ -193,9 +200,41 @@ class BankAccountServiceTest {
                 .when(transactionDAO).insertIntoTransactionsByAccountId(eq(conn), any(), anyInt());
 
         assertThrows(exception.DataAccessException.class,
-                () -> service.transfer(1, 2, new BigDecimal("10.00")));
+                () -> service.transfer(CUSTOMER, 1, 2, new BigDecimal("10.00")));
 
         verify(conn).rollback();
         verify(conn, never()).commit();
+    }
+
+    @Test
+    void customerCannotAccessAnotherCustomersAccountsOrChangeStatus() {
+        when(accountDAO.selectBankAccountByAccountId(1)).thenReturn(account(1, "100.00", "active"));
+
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.getAccountByAccountId(OTHER_CUSTOMER, 1));
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.deposit(OTHER_CUSTOMER, 1, BigDecimal.TEN));
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.changeAccountStatus(CUSTOMER, 1, "frozen"));
+        verifyNoInteractions(transactionDAO);
+    }
+
+    @Test
+    void unauthenticatedAccountLookupFailsBeforeDaoAccess() {
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.getAccountByAccountId(null, 1));
+        verifyNoInteractions(accountDAO);
+    }
+
+    @Test
+    void customerCanOnlyOpenAnAccountForThemself() {
+        BankAccount anotherCustomersAccount =
+                new BankAccount(0, 2, BigDecimal.ZERO, 1, "active");
+
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.openCustomerAccount(CUSTOMER, anotherCustomersAccount));
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.openCustomerAccount(EMPLOYEE, anotherCustomersAccount));
+        verifyNoInteractions(accountDAO);
     }
 }
