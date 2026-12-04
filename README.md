@@ -1,62 +1,258 @@
-# Banking Management System
+# Banking Application
 
-**Developed by:** Avity Ngonyani and Nicholas Myrick
+A console banking application backed by PostgreSQL (and MongoDB, see below). Customers manage their own accounts. Employees manage accounts and move money on behalf of customers.
 
-## Project Overview
+## Purpose
 
-The Banking Management System is a Java-based, console-driven application designed to simulate banking operations for customers and bank employees.
-
-The application allows customers to register, authenticate, manage bank accounts, perform financial transactions, and review their transaction history. Bank employees have access to additional functionality, including customer account lookup, wire transfers, account status management, internal account notes, and activity logs.
-
-The application utilizes two databases with distinct responsibilities:
-
-- **PostgreSQL:** Stores core banking data, including customers, employees, bank accounts, and financial transactions.
-- **MongoDB:** Stores employee-authored account notes and activity logs.
-
-The project implements a layered architecture and the Data Access Object (DAO) design pattern to separate business logic from database operations.
+Demonstrates a layered Java application (UI, service, DAO) with plain JDBC, manual transaction control, and role-based flows for customers and employees.
 
 ## Features
 
-### Customer Features
+### Customer
+- Register and log in
+- View own accounts and balances
+- Deposit, withdraw, and transfer between accounts
+- View transaction history, plus history by type and by date
+- Update own profile
 
-- **Registration:** Register as a new customer.
-- **Authentication:** Log in using customer credentials.
-- **Account Management:** Open checking and savings accounts.
-- **Account Overview:** View associated bank accounts, balances, and account statuses.
-- **Deposits:** Deposit money into bank accounts.
-- **Withdrawals:** Withdraw money while preventing overdrafts.
-- **Fund Transfers:** Transfer money between personal accounts or to another customer's account.
-- **Transaction History:** View account transactions, including amounts, dates, transaction types, and resulting balances.
-- **Transaction Filtering:** Filter transaction history by transaction type or date.
-- **Account Closure:** Close eligible bank accounts.
-- **Account Status Notifications:** Receive a clear message when attempting to perform operations on a frozen account.
+### Employee
+- Log in
+- View a customer's accounts and any account's transactions
+- Transfer funds between accounts (the employee id is recorded on the log row)
+- Open a new account for a customer
+- Freeze, unfreeze, and close accounts
+- **Account notes** (stored in MongoDB): add a note to an account, flag suspicious activity, view notes for an account, search and filter notes, list accounts with open suspicious flags, and resolve a flag
+- **Activity logs** (stored in MongoDB): view the activity recorded for an account, and search and filter activity
 
-### Employee Features
+### Business rules
+- Amounts must be positive with at most 4 decimal places
+- Overdrafts are rejected; the balance guard is enforced in SQL, not just in Java
+- Frozen or closed accounts reject deposits, withdrawals, and transfers
+- Every balance change writes a log row in the same database transaction
+- Passwords are stored as hashes, never as plain text
 
-- **Employee Authentication:** Log in using employee credentials.
-- **Customer Lookup:** Search for customers and view their accounts, balances, and transaction history.
-- **Wire Transfers:** Initiate wire transfers on behalf of customers.
-- **Transfer Documentation:** Provide a required note explaining the reason for a wire transfer and at whose request it was made.
-- **Account Management:** Freeze and unfreeze customer accounts.
-- **Audit Documentation:** Freezing, unfreezing, or closing an account requires an employee note; employee account and transaction views, transfers, and status changes are activity-logged. Failures to save MongoDB notes or logs are reported as warnings and do not undo completed PostgreSQL operations.
-- **Account Notes:** Create and view internal notes associated with customer accounts.
-- **Note Categorization:** Categorize notes as general, wire transfer, suspicious activity, or customer contact.
-- **Suspicious Activity:** Flag suspicious activity on accounts, optionally associating notes with specific transactions.
-- **Note Filtering:** Filter account notes by category, author, or date range.
-- **Suspicious Activity Review:** View accounts with open suspicious-activity flags.
-- **Activity Logs:** Automatically record significant employee actions, including wire transfers, account status changes, note creation, and customer account access.
-- **Activity History:** View and filter account activity logs by employee, action type, or date range.
+## Technologies
 
-## Technologies Used
+- Java (tested on Java 25)
+- Maven
+- PostgreSQL (hosted on Neon) with the `org.postgresql` JDBC driver
+- MongoDB with the Java sync driver
+- JUnit 5 and Mockito 5.20+ for tests
 
-| Technology | Purpose |
+## Architecture
+
+A layered design: console UI menus call services, services hold validation and business rules, and DAOs run the JDBC queries. Services depend on DAO interfaces, and every database failure is wrapped in an unchecked `DataAccessException`. Balance changes and their log rows are committed in a single database transaction.
+
+## PostgreSQL design
+
+All tables live in the `bank` schema.
+
+```mermaid
+erDiagram
+    persons ||--o| customers : "person_id"
+    persons ||--o| employees : "person_id"
+    customers ||--o{ bank_accounts : "customer_id"
+    account_types ||--o{ bank_accounts : "account_type_id"
+    bank_accounts ||--o{ transactions : "account_id"
+    employees |o--o{ transactions : "initiated_by_employee_id"
+
+    persons {
+        int person_id PK "identity"
+        text first_name
+        text last_name
+        text phone
+        text email "unique"
+        text login "unique"
+        text password
+    }
+    customers {
+        int customer_id PK "identity"
+        int person_id FK
+    }
+    employees {
+        int employee_id PK "identity"
+        int person_id FK
+    }
+    account_types {
+        int type_id PK
+        text type_name
+    }
+    bank_accounts {
+        int account_id PK "identity"
+        int customer_id FK
+        numeric balance "NUMERIC(19,4)"
+        int account_type_id FK
+        text status "active, frozen, closed"
+    }
+    transactions {
+        int transaction_id PK "identity"
+        int account_id FK
+        int initiated_by_employee_id FK "NULL for customer-initiated"
+        numeric amount "NUMERIC(19,4), signed: negative for debits"
+        text date "yyyy-MM-dd HH:mm:ss"
+        text transaction_type "deposit, withdrawal, transfer_in, transfer_out"
+        numeric resulting_balance "NUMERIC(19,4)"
+    }
+```
+
+Notes:
+- Customers and employees share the `persons` table for identity and credentials.
+- `persons.email` and `persons.login` have unique constraints, so a duplicate registration is rejected by the database.
+- Primary keys on `persons`, `customers`, `employees`, `bank_accounts`, and `transactions` are identity columns, so ids are generated by the database.
+- Text columns (including `status` and `transaction_type`) have no database-level length or value limits. Valid values are enforced in the service layer.
+- `transactions.date` is stored as text in `yyyy-MM-dd HH:mm:ss`, which sorts correctly as a string.
+
+## MongoDB design
+
+MongoDB holds the free-form, employee-authored data: notes flagged on accounts, and a log of employee actions.
+
+### Collection: `account_notes`
+
+Notes an employee attaches to an account (for example a suspicious activity flag). Flags can be resolved later.
+
+```json
+{
+  "_id": { "$oid": "6b12077f5f8ac47893c02379" },
+  "accountId": 207,
+  "employeeId": 4,
+  "category": "SUSPICIOUS_ACTIVITY",
+  "text": "sus",
+  "createdAt": { "$date": "2026-12-04T00:21:19.287Z" },
+  "tags": [],
+  "flagStatus": "RESOLVED",
+  "resolvedAt": { "$date": "2026-12-04T17:23:17.929Z" },
+  "resolvedByEmployeeId": 4
+}
+```
+
+### Collection: `activity_logs`
+
+One entry per employee action, written when the action happens.
+
+```json
+{
+  "_id": { "$oid": "6b12077f5f8ac47893c0237a" },
+  "employeeId": 4,
+  "actionType": "FLAG_SUSPICIOUS_ACTIVITY",
+  "timestamp": { "$date": "2026-12-04T00:21:19.340Z" },
+  "details": "Note 6b12077f5f8ac47893c02379 (SUSPICIOUS_ACTIVITY)",
+  "accountId": 207
+}
+```
+
+The log entry points back to the note through its `_id` in `details`.
+
+### Indexes
+
+Besides the default `_id` index on each collection:
+
+```js
+db.account_notes.createIndex({ accountId: 1, createdAt: -1 })
+db.account_notes.createIndex({ category: 1, flagStatus: 1 })
+db.account_notes.createIndex({ employeeId: 1 })
+
+db.activity_logs.createIndex({ accountId: 1, timestamp: -1 })
+db.activity_logs.createIndex({ employeeId: 1, timestamp: -1 })
+db.activity_logs.createIndex({ actionType: 1 })
+```
+
+## Why each kind of data lives where it does
+
+| Data | Store | Reason |
+|---|---|---|
+| Customers, employees, accounts, balances, transaction rows | PostgreSQL | Relational, needs foreign keys, exact `NUMERIC` money math, and ACID transactions across rows |
+| Account notes and flags | MongoDB | Free-form text, optional fields (`tags`, `resolvedAt`), and a shape that can grow without schema migrations |
+| Employee activity logs | MongoDB | Append-only entries that vary by action type, are read by account or employee, and never need joins or multi-row transactions |
+
+Money and balances stay in PostgreSQL because a transfer must debit, credit, and log atomically. Notes and activity logs are not part of any balance change, so a document store fits them better.
+
+## Cross-database references and consistency
+
+- **References:** Mongo documents store PostgreSQL ids (`accountId`, `employeeId`, `resolvedByEmployeeId`) as plain integers. The two systems cannot enforce foreign keys across each other, so the application checks that the account and employee exist in PostgreSQL before writing to Mongo.
+- **Source of truth:** PostgreSQL owns accounts and employees. Mongo never changes them.
+- **No shared transaction:** a note and its activity log entry are separate Mongo writes, and neither is part of a PostgreSQL transaction. A failure between them can leave a note without a log entry, which is acceptable because neither affects balances.
+- **Orphans:** accounts are closed (status change) rather than deleted, so notes keep pointing at a valid account.
+
+## Configuration
+
+PostgreSQL credentials are read from environment variables by `ConnectionUtil`:
+
+| Variable | Example |
 |---|---|
-| Java | Application development |
-| Maven or Gradle | Build and dependency management |
-| PostgreSQL | Relational banking data storage |
-| JDBC | PostgreSQL database connectivity |
-| MongoDB | Account notes and activity log storage |
-| MongoDB Java Driver | MongoDB database connectivity |
-| JUnit | Unit testing |
-| Git | Version control |
-| GitHub | Source code hosting and collaboration |
+| `CONN_URL` | `jdbc:postgresql://<host>/<db>?sslmode=require` |
+| `CONN_NAME` | database username |
+| `CONN_PASS` | database password |
+| `MONGO_URL` | MongoDB connection string |
+| `MONGO_DB` | MongoDB database name |
+
+The URL must start with `jdbc:` and must not contain the username or password.
+
+- **VS Code:** set them under `env` in `.vscode/launch.json` (applies to Run and Debug) and under `java.test.config` in `.vscode/settings.json` (applies to the test runner).
+- **IntelliJ:** Run > Edit Configurations > Environment variables.
+- **Shell:** `export CONN_URL=... CONN_NAME=... CONN_PASS=...`
+
+Never commit credentials. Keep `.vscode/launch.json`, `.vscode/settings.json`, `.idea/`, and `.env` in `.gitignore`.
+
+## Seeding data
+
+**Account types** must exist before accounts can be opened:
+```sql
+INSERT INTO bank.account_types (type_name) VALUES ('Checking'), ('Savings');
+```
+
+**Employee accounts:** there is no employee registration screen in the console UI. Create employees by calling `EmployeeService.registerEmployee(...)` from a small seed script. It hashes the password the same way the login check expects. Inserting a row directly in SQL only works if the `password` value is already a valid hash, since a plain-text value will never match at login.
+
+Customers register themselves from the main menu.
+
+## Setup and run
+
+1. Install a JDK, Maven, and have a PostgreSQL database and MongoDB available.
+2. Create the `bank` schema and tables from the design above, then seed account types.
+3. **Start the databases.** Neon PostgreSQL is hosted and needs no local start. For local databases: `pg_ctl start` (or your service manager) for PostgreSQL, and `mongod` (or `docker run -d -p 27017:27017 mongo`) for MongoDB.
+4. Set the environment variables from the Configuration section.
+5. Build and run:
+   ```bash
+   mvn clean compile
+   mvn exec:java -Dexec.mainClass=Main
+   ```
+   Or run `Main` from your IDE with the environment variables set on its run configuration.
+
+## Tests
+
+JUnit 5 with Mockito. The DAOs (and the static `ConnectionUtil`) are mocked, so the tests need no database and no environment variables, and they never touch real data.
+
+```bash
+mvn test
+```
+
+Mockito must be 5.20 or newer to work on Java 25.
+
+Covered: registration and login validation, deposit, withdraw, transfer (both lock-order directions), rollback on failure with no log row, frozen accounts, employee id on log rows, and profile updates.
+
+Because the DAOs are mocked, the SQL itself is not exercised by the tests. It was checked manually against the Neon database.
+
+## DAO implementation
+
+- Plain JDBC with `PreparedStatement`, so every value is a bound parameter.
+- Balance changes are relative updates (`balance = balance + ?`) guarded so the balance cannot go below zero, which prevents overdrafts under concurrent use.
+- Inserts read back database-generated ids, and multi-step operations run in one transaction with rollback on failure.
+
+## Known limitations
+
+- Ownership checks (a customer may only act on their own accounts) are enforced in the menu, not in the service layer.
+- There is no employee registration screen in the console UI.
+- Deleting a customer is blocked while they have accounts; closing an account only changes its status.
+- `transactions.date` is a text column, and it is set from the application's clock without a time zone.
+- A duplicate login or email is rejected by the unique constraints, but surfaces as a generic database error instead of a specific "login already taken" message.
+- No pagination: history screens load an account's full history.
+- The test suite mocks the DAOs, so SQL queries and constraints are not covered by automated tests.
+- Mongo references to PostgreSQL ids are checked by the application, not by a foreign key, so deleting an employee or account row directly in SQL would leave orphaned notes and logs.
+- The note and its activity log entry are written separately, so a failure in between can leave one without the other.
+
+## Optional enhancements completed
+
+- Unit tests with Mockito, so the suite runs without a database
+- History filtering by type and by date
+- Lock ordering to prevent transfer deadlocks
+- Employee-initiated transfers recorded on the log row
+- Interface-based DAOs with constructor injection
