@@ -1,14 +1,16 @@
 package ui;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Scanner;
 
 import model.BankAccount;
 import model.Customer;
 import model.Transaction;
-import service.BankAccountService;
 import service.AuthContext;
+import service.BankAccountService;
 import service.CustomerService;
 import service.Role;
 
@@ -35,9 +37,11 @@ public class CustomerMenu extends BaseMenu {
         System.out.println("3. Withdraw");
         System.out.println("4. Transfer");
         System.out.println("5. Transaction history");
-        System.out.println("6. Update profile");
-        System.out.println("7. Open Account");
-        System.out.println("8. Close Account");
+        System.out.println("6. Transaction history by date");
+        System.out.println("7. Transaction history by type");
+        System.out.println("8. Update profile");
+        System.out.println("9. Open Account");
+        System.out.println("10. Close Account");
         System.out.println("0. Logout");
         System.out.print("Select an option: ");
     }
@@ -50,9 +54,11 @@ public class CustomerMenu extends BaseMenu {
             case 3 -> bank.withdraw(ctx, pickOwnAccount("Withdraw from"), promptAmount("Amount"));
             case 4 -> transfer();
             case 5 -> history();
-            case 6 -> updateProfile();
-            case 7 -> openAccount();
-            case 8 -> closeAccount();
+            case 6 -> historyByDate();
+            case 7 -> historyByType();
+            case 8 -> updateProfile();
+            case 9 -> openAccount();
+            case 10 -> closeAccount();
             case 0 -> System.out.println("Logged out.");
             default -> System.out.println("Invalid selection.");
         }
@@ -107,13 +113,61 @@ public class CustomerMenu extends BaseMenu {
     private void history() {
         int id = pickOwnAccount("Show history for");
         List<Transaction> list = bank.getAccountTransactions(ctx, id);
+        displayHistory(list);
+    }
+
+    private void historyByType() {
+        int id = pickOwnAccount("Show history for");
+        List<Transaction> list = bank.getAccountTransactions(ctx, id);
+        String type = prompt("Enter transaction type: ");
+        List<Transaction> filtered = list.stream()
+        .filter(t -> t.getTransaction_type()
+                .equalsIgnoreCase(type))
+        .toList();
+
+        displayHistory(filtered);
+    }
+
+    private void displayHistory(List<Transaction> list) {
         if (list.isEmpty()) {
-            System.out.println("No transactions.");
+            System.out.println("No transactions found.");
             return;
         }
+
         for (Transaction t : list) {
             System.out.printf("%s | %-12s | %10s | balance %s%n",
-                    t.getDate(), t.getTransaction_type(), t.getAmount(), t.getResulting_balance());
+                    t.getDate(),
+                    t.getTransaction_type(),
+                    t.getAmount(),
+                    t.getResulting_balance());
+        }
+    }
+    private void historyByDate() {
+        int id = pickOwnAccount("Show history for");
+        String from = prompt("From date (yyyy-MM-dd)");
+        String to = prompt("To date (yyyy-MM-dd)");
+        
+        try {
+            LocalDate.parse(from);
+            LocalDate.parse(to);
+        } catch (DateTimeParseException e) {
+            System.out.println("Date must look like 2026-12-03");
+        }
+        if (from.compareTo(to) > 0) {
+            System.out.println("Start date must not be after end date");
+        }
+    
+        boolean found = false;
+        for (Transaction t : bank.getAccountTransactions(ctx, id)) {
+            String day = t.getDate().substring(0, 10);   // "2026-12-03" from "2026-12-03 19:39:46"
+            if (day.compareTo(from) >= 0 && day.compareTo(to) <= 0) {
+                System.out.printf("%s | %-12s | %10s | balance %s%n",
+                        t.getDate(), t.getTransaction_type(), t.getAmount(), t.getResulting_balance());
+                found = true;
+            }
+        }
+        if (!found) {
+            System.out.println("No transactions in that range.");
         }
     }
 
