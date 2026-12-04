@@ -47,53 +47,8 @@ A layered design: console UI menus call services, services hold validation and b
 
 All tables live in the `bank` schema.
 
-```mermaid
-erDiagram
-    persons ||--o| customers : "person_id"
-    persons ||--o| employees : "person_id"
-    customers ||--o{ bank_accounts : "customer_id"
-    account_types ||--o{ bank_accounts : "account_type_id"
-    bank_accounts ||--o{ transactions : "account_id"
-    employees |o--o{ transactions : "initiated_by_employee_id"
+<img width="1665" height="1694" alt="Screenshot 2026-12-04 151244" src="https://github.com/user-attachments/assets/416de45b-0c81-40cf-ac7d-970b1846b6af" />
 
-    persons {
-        int person_id PK "identity"
-        text first_name
-        text last_name
-        text phone
-        text email "unique"
-        text login "unique"
-        text password
-    }
-    customers {
-        int customer_id PK "identity"
-        int person_id FK
-    }
-    employees {
-        int employee_id PK "identity"
-        int person_id FK
-    }
-    account_types {
-        int type_id PK
-        text type_name
-    }
-    bank_accounts {
-        int account_id PK "identity"
-        int customer_id FK
-        numeric balance "NUMERIC(19,4)"
-        int account_type_id FK
-        text status "active, frozen, closed"
-    }
-    transactions {
-        int transaction_id PK "identity"
-        int account_id FK
-        int initiated_by_employee_id FK "NULL for customer-initiated"
-        numeric amount "NUMERIC(19,4), signed: negative for debits"
-        text date "yyyy-MM-dd HH:mm:ss"
-        text transaction_type "deposit, withdrawal, transfer_in, transfer_out"
-        numeric resulting_balance "NUMERIC(19,4)"
-    }
-```
 
 Notes:
 - Customers and employees share the `persons` table for identity and credentials.
