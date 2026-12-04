@@ -8,17 +8,21 @@ import model.BankAccount;
 import model.Customer;
 import model.Transaction;
 import service.BankAccountService;
+import service.AuthContext;
 import service.CustomerService;
+import service.Role;
 
 public class CustomerMenu extends BaseMenu {
     private final Customer customer;       // the logged-in customer, never typed by the user
     private final CustomerService customers;
     private final BankAccountService bank;
+    private final AuthContext ctx;
 
     public CustomerMenu(Scanner scanner, Customer customer,
                         CustomerService customers, BankAccountService bank) {
         super(scanner);
         this.customer = customer;
+        this.ctx = new AuthContext(customer.getCustomer_id(), Role.CUSTOMER);
         this.customers = customers;
         this.bank = bank;
     }
@@ -42,8 +46,8 @@ public class CustomerMenu extends BaseMenu {
     protected void handleSelection(int choice) {
         switch (choice) {
             case 1 -> viewAccounts();
-            case 2 -> bank.deposit(pickOwnAccount("Deposit into"), promptAmount("Amount"));
-            case 3 -> bank.withdraw(pickOwnAccount("Withdraw from"), promptAmount("Amount"));
+            case 2 -> bank.deposit(ctx, pickOwnAccount("Deposit into"), promptAmount("Amount"));
+            case 3 -> bank.withdraw(ctx, pickOwnAccount("Withdraw from"), promptAmount("Amount"));
             case 4 -> transfer();
             case 5 -> history();
             case 6 -> updateProfile();
@@ -58,7 +62,7 @@ public class CustomerMenu extends BaseMenu {
     }
 
     private List<BankAccount> myAccounts() {
-        return bank.getCustomerAccountsByCustomerId(customer.getCustomer_id());
+        return bank.getCustomerAccountsByCustomerId(ctx, customer.getCustomer_id());
     }
 
     private void viewAccounts() {
@@ -68,7 +72,7 @@ public class CustomerMenu extends BaseMenu {
             return;
         }
         for (BankAccount a : accounts) {
-            String accountType = bank.getAccountTypeByTypeId(a.getAccount_type_id()) ;
+            String accountType = bank.getAccountTypeByTypeId(ctx, a.getAccount_type_id()) ;
             System.out.printf("Account %d | balance %s | %s | %s%n",
                     a.getAccount_id(), a.getBalance(), accountType, a.getStatus());
         }
@@ -97,12 +101,12 @@ public class CustomerMenu extends BaseMenu {
         int from = pickOwnAccount("Transfer from");
         int to = promptInt("Destination account id");
         BigDecimal amount = promptAmount("Amount");
-        bank.transfer(from, to, amount);
+        bank.transfer(ctx, from, to, amount);
     }
 
     private void history() {
         int id = pickOwnAccount("Show history for");
-        List<Transaction> list = bank.getAccountTransactions(id);
+        List<Transaction> list = bank.getAccountTransactions(ctx, id);
         if (list.isEmpty()) {
             System.out.println("No transactions.");
             return;
@@ -114,7 +118,7 @@ public class CustomerMenu extends BaseMenu {
     }
 
     private void updateProfile() {
-        Customer edit = customers.getCustomer(customer.getCustomer_id());  // start from stored values
+        Customer edit = customers.getCustomer(ctx, customer.getCustomer_id());  // start from stored values
         String first = prompt("First name [" + edit.getFirst_name() + "]");
         String last = prompt("Last name [" + edit.getLast_name() + "]");
         String phone = prompt("Phone [" + edit.getPhone() + "]");
@@ -123,14 +127,14 @@ public class CustomerMenu extends BaseMenu {
         if (!last.isBlank()) edit.setLast_name(last);
         if (!phone.isBlank()) edit.setPhone(phone);
         if (!email.isBlank()) edit.setEmail(email);
-        customers.updateCustomer(customer.getCustomer_id(), edit);
+        customers.updateCustomer(ctx, customer.getCustomer_id(), edit);
         System.out.println("Profile updated.");
     }
 
     private void openAccount() {
         viewAccounts();
         int account_type_id = promptInt("Account Type [1 = Checking, 2 = Savings]");
-        List<BankAccount> customerAccounts = bank.getCustomerAccountsByCustomerId(customer.getCustomer_id());
+        List<BankAccount> customerAccounts = bank.getCustomerAccountsByCustomerId(ctx, customer.getCustomer_id());
         for (BankAccount a : customerAccounts) {
             if (a.getAccount_type_id() == account_type_id) {
                 System.out.println("Error: You can only have one account of each type.");
@@ -141,7 +145,7 @@ public class CustomerMenu extends BaseMenu {
             0, customer.getCustomer_id(), new BigDecimal(0.00),
             account_type_id, "active"
         );
-        bank.openCustomerAccount(account);
+        bank.openCustomerAccount(ctx, account);
         System.out.println("Bank account aded.");
     }
 
@@ -156,7 +160,7 @@ public class CustomerMenu extends BaseMenu {
         if (!owned) {
             throw new exception.ValidationException("That is not one of your accounts.");
         }
-        bank.changeAccountStatus(id, "closed");
+        bank.closeCustomerAccount(ctx, id);
         System.out.println("Account has been closed.");
     }
 }
