@@ -20,13 +20,17 @@ public class MongoDaoFactory implements AutoCloseable {
 
     private static final Logger LOG = Logger.getLogger(MongoDaoFactory.class.getName());
 
+    private static class Holder {
+        private static final MongoDaoFactory INSTANCE = new MongoDaoFactory();
+    }
+
     private final MongoClient client;
     private final MongoDatabase database;
     private final AccountNoteDAOImpl noteDao;
     private final ActivityLogDAOImpl logDao;
 
 
-    public MongoDaoFactory() {
+    private MongoDaoFactory() {
         String mongoUrl = System.getenv("MONGO_URL");
         if (mongoUrl == null || mongoUrl.isEmpty()) {
             throw new ConfigurationException("MONGO_URL environment variable is not set.");
@@ -40,6 +44,10 @@ public class MongoDaoFactory implements AutoCloseable {
         this.database = client.getDatabase(mongoDatabaseName);
         this.noteDao = new AccountNoteDAOImpl(database.getCollection("account_notes"));
         this.logDao = new ActivityLogDAOImpl(database.getCollection("activity_logs"));
+    }
+
+    public static MongoDaoFactory getInstance() {
+        return Holder.INSTANCE;
     }
 
     public boolean initialize() {
