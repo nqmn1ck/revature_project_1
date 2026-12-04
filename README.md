@@ -179,7 +179,7 @@ Because the DAOs are mocked, the SQL itself is not exercised by the tests. It wa
  
 1. Install a JDK, Maven, and have a PostgreSQL database and MongoDB available.
 2. Create the `bank` schema and tables from the design above, then seed account types.
-3. **Start the databases.** Neon PostgreSQL is hosted and needs no local start. For local databases: `pg_ctl start` (or your service manager) for PostgreSQL, and `mongod` (or `docker run -d -p 27017:27017 mongo`) for MongoDB.
+3. **Start the databases.** Neon PostgreSQL is hosted and needs no local start.
 4. Set the environment variables from the Configuration section.
 5. Build and run:
 ```bash
