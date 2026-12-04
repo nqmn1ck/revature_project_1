@@ -9,6 +9,8 @@ import model.NoteCategory;
 public interface AccountNoteService {
 
     public static final int MAX_NOTE_LENGTH = 2000;
+    public static final String NOTE_WARNING =
+            "The banking action succeeded, but its account note could not be saved. Please tell an administrator.";
 
 
     
