@@ -125,19 +125,24 @@ class AccountNoteServiceTest {
     }
 
     private static final class StubBankAccountService implements BankAccountService {
-        @Override public BankAccount getAccountByAccountId(int accountId) {
+        @Override public BankAccount getAccountByAccountId(AuthContext ctx, int accountId) {
             return accountId == ACCOUNT_ID ? new BankAccount(accountId, 1, BigDecimal.ZERO, 1, "active") : null;
         }
-        @Override public String getAccountTypeByTypeId(int accountTypeId) { return "checking"; }
-        @Override public boolean openCustomerAccount(BankAccount account) { return false; }
-        @Override public List<BankAccount> getCustomerAccountsByCustomerId(int customerId) { return List.of(); }
-        @Override public void changeAccountStatus(int accountId, String status) { }
-        @Override public void deposit(int accountId, BigDecimal amount) { }
-        @Override public void withdraw(int accountId, BigDecimal amount) { }
-        @Override public boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount) { return false; }
-        @Override public boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount, int employeeId) {
-            return false;
+        @Override public String getAccountTypeByTypeId(AuthContext ctx, int accountTypeId) { return "checking"; }
+        @Override public boolean openCustomerAccount(AuthContext ctx, BankAccount account) { return false; }
+        @Override public List<BankAccount> getCustomerAccountsByCustomerId(AuthContext ctx, int customerId) {
+            return List.of();
         }
-        @Override public List<model.Transaction> getAccountTransactions(int accountId) { return List.of(); }
+        @Override public void closeCustomerAccount(AuthContext ctx, int accountId) { }
+        @Override public void changeAccountStatus(AuthContext ctx, int accountId, String status) { }
+        @Override public void deposit(AuthContext ctx, int accountId, BigDecimal amount) { }
+        @Override public void withdraw(AuthContext ctx, int accountId, BigDecimal amount) { }
+        @Override public boolean transfer(AuthContext ctx, int fromAccountId, int toAccountId,
+                                          BigDecimal amount) { return false; }
+        @Override public boolean transferForEmployee(AuthContext ctx, int fromAccountId, int toAccountId,
+                                                     BigDecimal amount) { return false; }
+        @Override public List<model.Transaction> getAccountTransactions(AuthContext ctx, int accountId) {
+            return List.of();
+        }
     }
 }
