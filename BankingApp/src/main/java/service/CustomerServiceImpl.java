@@ -6,6 +6,7 @@ import dao.postgres.BankAccountDAOImpl;
 import dao.postgres.CustomerDAOImpl;
 import exception.BankException;
 import exception.CustomerNotFoundException;
+import exception.UnauthorizedException;
 import exception.ValidationException;
 import model.Customer;
 
@@ -37,7 +38,11 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
-    public Customer getCustomer(int customerId) {
+    public Customer getCustomer(AuthContext ctx, int customerId) {
+        Permissions.requireCustomer(ctx);
+        if (ctx.userId() != customerId) {
+            throw new UnauthorizedException("Customers may only access their own profile.");
+        }
         Customer cust = customerDAO.selectCustomerById(customerId);
         if (cust == null) {
             throw new CustomerNotFoundException("Customer not found");
@@ -46,9 +51,13 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
-    public boolean updateCustomer(int customerId,Customer customer) {
+    public boolean updateCustomer(AuthContext ctx, int customerId, Customer customer) {
+        Permissions.requireCustomer(ctx);
+        if (ctx.userId() != customerId) {
+            throw new UnauthorizedException("Customers may only update their own profile.");
+        }
         validate(customer, false);
-        getCustomer(customerId);
+        getCustomer(ctx, customerId);
         boolean ok = customerDAO.updateCustomerById(customer, customerId);
         if (!ok) {
             throw new CustomerNotFoundException("Customer not found");
@@ -57,8 +66,12 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
-    public boolean deleteCustomer(int customerId) {
-        getCustomer(customerId); // Ensure customer exists before deletion
+    public boolean deleteCustomer(AuthContext ctx, int customerId) {
+        Permissions.requireCustomer(ctx);
+        if (ctx.userId() != customerId) {
+            throw new UnauthorizedException("Customers may only delete their own profile.");
+        }
+        getCustomer(ctx, customerId); // Ensure customer exists before deletion
         if (!bankAccountDAO.selectBankAccountsByCustomerId(customerId).isEmpty()) {
             throw new BankException("Cannot delete customer with existing bank accounts");
         }

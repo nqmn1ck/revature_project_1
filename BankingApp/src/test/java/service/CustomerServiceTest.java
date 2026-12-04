@@ -23,6 +23,8 @@ import model.Customer;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceTest {
+    private static final AuthContext CUSTOMER = new AuthContext(5, Role.CUSTOMER);
+
     @Mock CustomerDAO customerDAO;
     @Mock BankAccountDAO bankAccountDAO;
 
@@ -82,7 +84,8 @@ class CustomerServiceTest {
     void getMissingCustomerThrows() {
         when(customerDAO.selectCustomerById(7)).thenReturn(null);
 
-        assertThrows(CustomerNotFoundException.class, () -> service.getCustomer(7));
+        assertThrows(CustomerNotFoundException.class,
+                () -> service.getCustomer(new AuthContext(7, Role.CUSTOMER), 7));
     }
 
     @Test
@@ -92,7 +95,7 @@ class CustomerServiceTest {
         lenient().when(customerDAO.selectCustomerById(5)).thenReturn(valid());
         lenient().when(customerDAO.updateCustomerById(any(), eq(5))).thenReturn(true);
 
-        service.updateCustomer(5, edit);
+        service.updateCustomer(CUSTOMER, 5, edit);
 
         verify(customerDAO).updateCustomerById(edit, 5);
         verify(customerDAO, never()).updateCustomerById(any(), eq(999));
@@ -101,7 +104,8 @@ class CustomerServiceTest {
     @Test
     void updateMissingCustomerThrows() {
         // the mock returns null for an unstubbed select, so the customer "doesn't exist"
-        assertThrows(CustomerNotFoundException.class, () -> service.updateCustomer(-1, valid()));
+        assertThrows(CustomerNotFoundException.class,
+                () -> service.updateCustomer(CUSTOMER, 5, valid()));
         verify(customerDAO, never()).updateCustomerById(any(), anyInt());
     }
 
@@ -110,7 +114,7 @@ class CustomerServiceTest {
         Customer bad = valid();
         bad.setEmail("nope");
 
-        assertThrows(ValidationException.class, () -> service.updateCustomer(5, bad));
+        assertThrows(ValidationException.class, () -> service.updateCustomer(CUSTOMER, 5, bad));
         verifyNoInteractions(customerDAO);
     }
 
@@ -120,7 +124,7 @@ class CustomerServiceTest {
         when(bankAccountDAO.selectBankAccountsByCustomerId(5))
                 .thenReturn(List.of(new BankAccount(1, 5, BigDecimal.ZERO, 1, "active")));
 
-        assertThrows(BankException.class, () -> service.deleteCustomer(5));
+        assertThrows(BankException.class, () -> service.deleteCustomer(CUSTOMER, 5));
         verify(customerDAO, never()).deleteCustomerById(anyInt());
     }
 
@@ -130,6 +134,15 @@ class CustomerServiceTest {
         when(bankAccountDAO.selectBankAccountsByCustomerId(5)).thenReturn(List.of());
         when(customerDAO.deleteCustomerById(5)).thenReturn(true);
 
-        assertTrue(service.deleteCustomer(5));
+        assertTrue(service.deleteCustomer(CUSTOMER, 5));
+    }
+
+    @Test
+    void customerCannotAccessAnotherCustomerProfile() {
+        assertThrows(exception.UnauthorizedException.class, () -> service.getCustomer(CUSTOMER, 6));
+        assertThrows(exception.UnauthorizedException.class,
+                () -> service.updateCustomer(CUSTOMER, 6, valid()));
+        assertThrows(exception.UnauthorizedException.class, () -> service.deleteCustomer(CUSTOMER, 6));
+        verifyNoInteractions(customerDAO);
     }
 }

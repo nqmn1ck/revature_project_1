@@ -9,25 +9,20 @@ import model.Transaction;
 import service.AccountNoteService;
 import service.ActivityLogService;
 import service.AuthContext;
-import service.BankAccountService;
 import service.EmployeeService;
 import service.Role;
 
 public class EmployeeMenu extends BaseMenu {
-    private final Employee employee;
     private final AuthContext ctx;           // proves "employee" to the notes/log services
     private final EmployeeService employees;
-    private final BankAccountService bank;
     private final AccountNoteService notes;
     private final ActivityLogService logs;
 
     public EmployeeMenu(Scanner scanner, Employee employee, EmployeeService employees,
-                        BankAccountService bank, AccountNoteService notes, ActivityLogService logs) {
+                        AccountNoteService notes, ActivityLogService logs) {
         super(scanner);
-        this.employee = employee;
         this.ctx = new AuthContext(employee.getEmployee_id(), Role.EMPLOYEE);
         this.employees = employees;
-        this.bank = bank;
         this.notes = notes;
         this.logs = logs;
     }
@@ -55,12 +50,14 @@ public class EmployeeMenu extends BaseMenu {
             case 3 -> {
                 int from = promptInt("From account id");
                 int to = promptInt("To account id");
-                employees.transferFunds(employee.getEmployee_id(), from, to, promptAmount("Amount"));
+                var result = employees.transferFunds(ctx, from, to, promptAmount("Amount"),
+                        prompt("Required note (reason and requesting customer)"));
+                printWarnings(result);
                 System.out.println("Transfer complete.");
             }
-            case 4 -> { bank.changeAccountStatus(promptInt("Account id"), "frozen"); System.out.println("Frozen."); }
-            case 5 -> { bank.changeAccountStatus(promptInt("Account id"), "active"); System.out.println("Unfrozen."); }
-            case 6 -> { bank.changeAccountStatus(promptInt("Account_id"), "closed"); System.out.println("Closed."); }
+            case 4 -> changeStatus("frozen", "Reason for freezing");
+            case 5 -> changeStatus("active", "Review outcome for unfreezing");
+            case 6 -> changeStatus("closed", "Reason for closing");
             case 7 -> new AccountNotesMenu(scanner, ctx, notes).run();
             case 8 -> new ActivityLogMenu(scanner, ctx, logs).run();
             case 0 -> System.out.println("Logged out.");
@@ -70,11 +67,9 @@ public class EmployeeMenu extends BaseMenu {
 
     private void viewCustomerAccounts() {
         int customerId = promptInt("Customer id");
-        List<BankAccount> accounts = bank.getCustomerAccountsByCustomerId(customerId);
-
-        if (!logs.recordCustomerAccountView(ctx, customerId)) {
-            System.out.println("WARNING: " + ActivityLogService.LOG_WARNING);
-        }
+        var result = employees.getCustomerAccounts(ctx, customerId);
+        List<BankAccount> accounts = result.value();
+        printWarnings(result);
 
         if (accounts.isEmpty()) {
             System.out.println("No accounts found.");
@@ -87,10 +82,18 @@ public class EmployeeMenu extends BaseMenu {
     }
 
     private void viewTransactions() {
-        List<Transaction> list = bank.getAccountTransactions(promptInt("Account id"));
+        var result = employees.getAccountTransactions(ctx, promptInt("Account id"));
+        List<Transaction> list = result.value();
+        printWarnings(result);
         for (Transaction t : list) {
             System.out.printf("%s | %-12s | %10s | balance %s%n",
                     t.getDate(), t.getTransaction_type(), t.getAmount(), t.getResulting_balance());
         }
+    }
+
+    private void changeStatus(String status, String notePrompt) {
+        var result = employees.changeAccountStatus(ctx, promptInt("Account id"), status, prompt(notePrompt));
+        printWarnings(result);
+        System.out.println("Account status updated.");
     }
 }

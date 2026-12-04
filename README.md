@@ -38,6 +38,7 @@ The project implements a layered architecture and the Data Access Object (DAO) d
 - **Wire Transfers:** Initiate wire transfers on behalf of customers.
 - **Transfer Documentation:** Provide a required note explaining the reason for a wire transfer and at whose request it was made.
 - **Account Management:** Freeze and unfreeze customer accounts.
+- **Audit Documentation:** Freezing, unfreezing, or closing an account requires an employee note; employee account and transaction views, transfers, and status changes are activity-logged. Failures to save MongoDB notes or logs are reported as warnings and do not undo completed PostgreSQL operations.
 - **Account Notes:** Create and view internal notes associated with customer accounts.
 - **Note Categorization:** Categorize notes as general, wire transfer, suspicious activity, or customer contact.
 - **Suspicious Activity:** Flag suspicious activity on accounts, optionally associating notes with specific transactions.

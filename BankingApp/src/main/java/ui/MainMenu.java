@@ -80,6 +80,6 @@ public class MainMenu extends BaseMenu {
             return;
         }
         System.out.println("Welcome, " + e.getFirst_name() + "!");
-        new EmployeeMenu(scanner, e, employees, bank, notes, logs).run();
+        new EmployeeMenu(scanner, e, employees, notes, logs).run();
     }
 }

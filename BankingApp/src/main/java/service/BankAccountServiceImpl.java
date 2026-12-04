@@ -18,6 +18,7 @@ import exception.AccountTypeNotFoundException;
 import exception.DataAccessException;
 import exception.InsufficientFundsException;
 import exception.InvalidStatusException;
+import exception.UnauthorizedException;
 import exception.ValidationException;
 import model.BankAccount;
 import model.Transaction;
@@ -42,9 +43,13 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     @Override
-    public boolean openCustomerAccount(BankAccount account) {
+    public boolean openCustomerAccount(AuthContext ctx, BankAccount account) {
+        Permissions.requireCustomer(ctx);
         if (account == null) {
             throw new ValidationException("Account must not be null");
+        }
+        if (account.getCustomer_id() != ctx.userId()) {
+            throw new UnauthorizedException("Customers may only open accounts for themselves.");
         }
         if (account.getBalance() == null || account.getBalance().signum() < 0) {
             throw new ValidationException("Opening balance must not be negative");
@@ -53,45 +58,70 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     @Override
-    public List<BankAccount> getCustomerAccountsByCustomerId(int customerId) {
+    public List<BankAccount> getCustomerAccountsByCustomerId(AuthContext ctx, int customerId) {
+        Permissions.requireAccountAccess(ctx, customerId);
         return bankAccountDAO.selectBankAccountsByCustomerId(customerId);
     }
 
     @Override
-    public BankAccount getAccountByAccountId(int accountId) {
+    public BankAccount getAccountByAccountId(AuthContext ctx, int accountId) {
+        Permissions.requireAuthenticated(ctx);
         BankAccount account = bankAccountDAO.selectBankAccountByAccountId(accountId);
         if (account == null) {
             throw new AccountNotFoundException("Bank account not found: " + accountId);
         }
+        Permissions.requireAccountAccess(ctx, account.getCustomer_id());
         return account;
     }
 
     @Override
-    public void changeAccountStatus(int accountId, String status) {
+    public void closeCustomerAccount(AuthContext ctx, int accountId) {
+        Permissions.requireCustomer(ctx);
+        BankAccount account = getAccountByAccountId(ctx, accountId);
+        bankAccountDAO.updateBankAccountStatus(account, "closed");
+    }
+
+    @Override
+    public void changeAccountStatus(AuthContext ctx, int accountId, String status) {
+        Permissions.requireEmployee(ctx);
         if (status == null || !VALID_STATUSES.contains(status.toLowerCase())) {
             throw new ValidationException("Status must be one of " + VALID_STATUSES);
         }
-        BankAccount account = getAccountByAccountId(accountId);
+        BankAccount account = getAccountByAccountId(ctx, accountId);
         bankAccountDAO.updateBankAccountStatus(account, status.toLowerCase());
     }
 
     @Override
-    public void deposit(int accountId, BigDecimal amount) {
+    public void deposit(AuthContext ctx, int accountId, BigDecimal amount) {
+        Permissions.requireCustomer(ctx);
         requirePositive(amount);
-        validateAccount(bankAccountDAO.selectBankAccountByAccountId(accountId));
+        validateAccount(getAccountByAccountId(ctx, accountId));
         applyAndLog(accountId, amount, "deposit");
     }
 
     @Override
-    public void withdraw(int accountId, BigDecimal amount) {
+    public void withdraw(AuthContext ctx, int accountId, BigDecimal amount) {
+        Permissions.requireCustomer(ctx);
         requirePositive(amount);
-        validateAccount(bankAccountDAO.selectBankAccountByAccountId(accountId));
+        validateAccount(getAccountByAccountId(ctx, accountId));
         applyAndLog(accountId, amount.negate(), "withdrawal");
     }
 
     @Override
-    public boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount, int employeeId) {
-        validateTransfer(fromAccountId, toAccountId, amount);
+    public boolean transferForEmployee(AuthContext ctx, int fromAccountId, int toAccountId, BigDecimal amount) {
+        Permissions.requireEmployee(ctx);
+        return transferBetweenAccounts(ctx, fromAccountId, toAccountId, amount, ctx.userId());
+    }
+
+    @Override
+    public boolean transfer(AuthContext ctx, int fromAccountId, int toAccountId, BigDecimal amount) {
+        Permissions.requireCustomer(ctx);
+        return transferBetweenAccounts(ctx, fromAccountId, toAccountId, amount, 0);
+    }
+
+    private boolean transferBetweenAccounts(AuthContext ctx, int fromAccountId, int toAccountId,
+                                            BigDecimal amount, int employeeId) {
+        validateTransfer(ctx, fromAccountId, toAccountId, amount);
 
         try (Connection conn = ConnectionUtil.getConnection()) {
             conn.setAutoCommit(false);
@@ -131,19 +161,16 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     @Override
-    public boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount) {
-        return transfer(fromAccountId, toAccountId, amount, 0);
-    }
-
-    @Override
-    public List<Transaction> getAccountTransactions(int accountId) {
+    public List<Transaction> getAccountTransactions(AuthContext ctx, int accountId) {
+        getAccountByAccountId(ctx, accountId);
         return transactionDAO.selectAllTransactionsByAccountId(accountId);
     }
 
     @Override
-    public String getAccountTypeByTypeId(int account_type_id) {
-        String accountType = bankAccountDAO.selectAccountTypeByTypeId(account_type_id);
-        if (accountType == null) { throw new AccountTypeNotFoundException(accountType); }
+    public String getAccountTypeByTypeId(AuthContext ctx, int accountTypeId) {
+        Permissions.requireAuthenticated(ctx);
+        String accountType = bankAccountDAO.selectAccountTypeByTypeId(accountTypeId);
+        if (accountType == null) { throw new AccountTypeNotFoundException("Account type not found: " + accountTypeId); }
         return accountType;
     }
 
@@ -193,7 +220,7 @@ public class BankAccountServiceImpl implements BankAccountService {
         return account;
     }
 
-    private void validateTransfer(int fromId, int toId, BigDecimal amount) {
+    private void validateTransfer(AuthContext ctx, int fromId, int toId, BigDecimal amount) {
         requirePositive(amount);
         if (fromId == toId) {
             throw new ValidationException("Cannot transfer to the same account");
@@ -203,8 +230,15 @@ public class BankAccountServiceImpl implements BankAccountService {
         }
 
         BankAccount from = bankAccountDAO.selectBankAccountByAccountId(fromId);
-        BankAccount to = bankAccountDAO.selectBankAccountByAccountId(toId);
+        if (from == null) {
+            throw new AccountNotFoundException("Bank account not found: " + fromId);
+        }
+        Permissions.requireAccountAccess(ctx, from.getCustomer_id());
 
+        BankAccount to = bankAccountDAO.selectBankAccountByAccountId(toId);
+        if (to == null) {
+            throw new AccountNotFoundException("Bank account not found: " + toId);
+        }
         validateAccount(from);
         validateAccount(to);
 

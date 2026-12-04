@@ -6,6 +6,7 @@ import java.util.List;
 
 import dao.AccountNoteDAO;
 import dao.NoteFilter;
+import dao.mongo.config.MongoDaoFactory;
 import exception.ValidationException;
 import model.AccountNote;
 import model.ActionType;
@@ -18,14 +19,21 @@ public class AccountNoteServiceImpl implements AccountNoteService {
     private final BankAccountService bankAccountService;
     private final ActivityLogService activityLogService;
 
+    public AccountNoteServiceImpl() {
+        this(MongoDaoFactory.getInstance());
+    }
 
+    private AccountNoteServiceImpl(MongoDaoFactory mongoDaoFactory) {
+        this(mongoDaoFactory.accountNoteDao(), new BankAccountServiceImpl(),
+                new ActivityLogServiceImpl(mongoDaoFactory.activityLogDao()));
+    }
 
     public AccountNoteServiceImpl(AccountNoteDAO accountNoteDAO, BankAccountService bankAccountService,
                                   ActivityLogService activityLogService) {
         this.accountNoteDAO = accountNoteDAO;
         this.bankAccountService = bankAccountService;
         this.activityLogService = activityLogService;
-    } 
+    }
     
     @Override
     public OperationResult<AccountNote> addNote(AuthContext ctx, int accountId, NoteCategory category,
@@ -35,7 +43,7 @@ public class AccountNoteServiceImpl implements AccountNoteService {
             throw new ValidationException("A note category is required.");
         }
         String cleanText = validateNoteText(text);
-        requireAccount(accountId);
+        requireAccount(ctx, accountId);
 
         AccountNote saved = accountNoteDAO.save(AccountNote.create(
                 accountId, ctx.userId(), category, cleanText, relatedTransactionId, normalizeTags(tags)));
@@ -43,7 +51,7 @@ public class AccountNoteServiceImpl implements AccountNoteService {
         ActionType action = category == NoteCategory.SUSPICIOUS_ACTIVITY
                 ? ActionType.FLAG_SUSPICIOUS_ACTIVITY : ActionType.CREATE_NOTE;
         List<String> warnings = new ArrayList<>();
-        if (!activityLogService.record(ctx.userId(), action, accountId, null,
+        if (!activityLogService.record(ctx, action, accountId, null,
                 "Note " + saved.getId() + " (" + category + ")")) {
             warnings.add(ActivityLogService.LOG_WARNING);
         }
@@ -90,15 +98,15 @@ public class AccountNoteServiceImpl implements AccountNoteService {
             throw new ValidationException("The flag was already resolved.");
         }
         List<String> warnings = new ArrayList<>();
-        if (!activityLogService.record(ctx.userId(), ActionType.RESOLVE_FLAG, note.getAccountId(), null,
+        if (!activityLogService.record(ctx, ActionType.RESOLVE_FLAG, note.getAccountId(), null,
                 "Resolved flag " + noteId)) {
             warnings.add(ActivityLogService.LOG_WARNING);
         }
         return new OperationResult<>(null, warnings);
     }
 
-    private void requireAccount(int accountId) {
-        if (accountId <= 0 || bankAccountService.getAccountByAccountId(accountId) == null) {
+    private void requireAccount(AuthContext ctx, int accountId) {
+        if (accountId <= 0 || bankAccountService.getAccountByAccountId(ctx, accountId) == null) {
             throw new ValidationException("Account " + accountId + " does not exist.");
         }
     }
