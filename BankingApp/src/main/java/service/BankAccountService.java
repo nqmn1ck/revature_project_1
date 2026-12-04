@@ -7,14 +7,15 @@ import model.BankAccount;
 import model.Transaction;
 
 public interface BankAccountService {
-    boolean openCustomerAccount(BankAccount account);
-    List<BankAccount> getCustomerAccountsByCustomerId(int customerId);
-    BankAccount getAccountByAccountId(int accountId);
-    String getAccountTypeByTypeId(int account_type_id);
-    void changeAccountStatus(int accountId, String status);
-    void deposit(int accountId, BigDecimal amount);
-    void withdraw(int accountId, BigDecimal amount);
-    boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount);
-    boolean transfer(int fromAccountId, int toAccountId, BigDecimal amount, int employeeId);
-    List<Transaction> getAccountTransactions(int accountId);
+    boolean openCustomerAccount(AuthContext ctx, BankAccount account);
+    List<BankAccount> getCustomerAccountsByCustomerId(AuthContext ctx, int customerId);
+    BankAccount getAccountByAccountId(AuthContext ctx, int accountId);
+    String getAccountTypeByTypeId(AuthContext ctx, int accountTypeId);
+    void closeCustomerAccount(AuthContext ctx, int accountId);
+    void changeAccountStatus(AuthContext ctx, int accountId, String status);
+    void deposit(AuthContext ctx, int accountId, BigDecimal amount);
+    void withdraw(AuthContext ctx, int accountId, BigDecimal amount);
+    boolean transfer(AuthContext ctx, int fromAccountId, int toAccountId, BigDecimal amount);
+    boolean transferForEmployee(AuthContext ctx, int fromAccountId, int toAccountId, BigDecimal amount);
+    List<Transaction> getAccountTransactions(AuthContext ctx, int accountId);
 }
