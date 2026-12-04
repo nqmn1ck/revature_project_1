@@ -174,3 +174,17 @@ Because the DAOs are mocked, the SQL itself is not exercised by the tests. It wa
 - Plain JDBC with `PreparedStatement`, so every value is a bound parameter.
 - Balance changes are relative updates (`balance = balance + ?`) guarded so the balance cannot go below zero, which prevents overdrafts under concurrent use.
 - Inserts read back database-generated ids, and multi-step operations run in one transaction with rollback on failure.
+
+## Setup and run
+ 
+1. Install a JDK, Maven, and have a PostgreSQL database and MongoDB available.
+2. Create the `bank` schema and tables from the design above, then seed account types.
+3. **Start the databases.** Neon PostgreSQL is hosted and needs no local start. For local databases: `pg_ctl start` (or your service manager) for PostgreSQL, and `mongod` (or `docker run -d -p 27017:27017 mongo`) for MongoDB.
+4. Set the environment variables from the Configuration section.
+5. Build and run:
+```bash
+mvn clean compile
+mvn exec:java -Dexec.mainClass=Main
+```
+   Or run `Main` from your IDE with the environment variables set on its run configuration.
+
