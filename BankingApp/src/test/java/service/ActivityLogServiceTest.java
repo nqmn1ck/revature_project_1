@@ -28,10 +28,17 @@ class ActivityLogServiceTest {
     }
 
     @Test
+    void customerCannotWriteEmployeeAuditEvents() {
+        assertThrows(UnauthorizedException.class, () -> service.record(
+                new AuthContext(3, Role.CUSTOMER), ActionType.FREEZE_ACCOUNT, 31, null, "Fake log"));
+        assertTrue(logDao.logs.isEmpty());
+    }
+
+    @Test
     void recordPersistsLogWithTimestampAndReturnsTrue() {
         Instant before = Instant.now();
 
-        assertTrue(service.record(EMPLOYEE.userId(), ActionType.FREEZE_ACCOUNT, 31, null, "Frozen"));
+        assertTrue(service.record(EMPLOYEE, ActionType.FREEZE_ACCOUNT, 31, null, "Frozen"));
 
         ActivityLog log = logDao.logs.get(0);
         assertEquals("log-1", log.getId());
@@ -47,7 +54,7 @@ class ActivityLogServiceTest {
     void recordReturnsFalseWhenDaoCannotSave() {
         logDao.failOnSave = true;
 
-        assertFalse(service.record(EMPLOYEE.userId(), ActionType.CREATE_NOTE, 31, null, "Note added"));
+        assertFalse(service.record(EMPLOYEE, ActionType.CREATE_NOTE, 31, null, "Note added"));
         assertTrue(logDao.logs.isEmpty());
     }
 
@@ -66,9 +73,9 @@ class ActivityLogServiceTest {
 
     @Test
     void searchesLogsAndRejectsReversedDateRange() {
-        service.record(EMPLOYEE.userId(), ActionType.FREEZE_ACCOUNT, 31, null, "Frozen");
-        service.record(EMPLOYEE.userId(), ActionType.UNFREEZE_ACCOUNT, 31, null, "Unfrozen");
-        service.record(EMPLOYEE.userId(), ActionType.CREATE_NOTE, 32, null, "Note");
+        service.record(EMPLOYEE, ActionType.FREEZE_ACCOUNT, 31, null, "Frozen");
+        service.record(EMPLOYEE, ActionType.UNFREEZE_ACCOUNT, 31, null, "Unfrozen");
+        service.record(EMPLOYEE, ActionType.CREATE_NOTE, 32, null, "Note");
 
         assertEquals(2, service.getLogsForAccount(EMPLOYEE, 31).size());
         assertEquals(1, service.searchLogs(EMPLOYEE,
